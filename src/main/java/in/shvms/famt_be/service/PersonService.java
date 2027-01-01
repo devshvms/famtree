@@ -506,11 +506,6 @@ public class PersonService {
                 .findFirst()
                 .orElseThrow(() -> new RuntimeException("Spousal relationship not found"));
         
-        SpousalRelation relation2 = person2.getSpouseRelations().stream()
-                .filter(r -> r.getSpouse().getId().equals(person1Id))
-                .findFirst()
-                .orElseThrow(() -> new RuntimeException("Spousal relationship not found"));
-        
         // Capture old values
         Map<String, Object> oldValues = Map.of(
                 "status", relation1.getStatus().name(),
@@ -524,19 +519,12 @@ public class PersonService {
         // Validate dates
         validateSpousalRelation(person1, person2, newStartDate, newEndDate);
         
-        // Update both relations
-        relation1.setStatus(newStatus);
-        relation1.setStartDate(newStartDate);
-        relation1.setEndDate(newEndDate);
-        relation1.setPartnershipType(newPartnershipType);
-        
-        relation2.setStatus(newStatus);
-        relation2.setStartDate(newStartDate);
-        relation2.setEndDate(newEndDate);
-        relation2.setPartnershipType(newPartnershipType);
-        
-        personRepo.save(person1);
-        Person savedPerson2 = personRepo.save(person2);
+        // One query for both directions. Saving the two entities in turn does not
+        // work: each holds its own stale copy of the other, so the second save
+        // writes the old status back.
+        personRepo.updateSpousalRelation(tenantId, person1Id.toString(), person2Id.toString(),
+                newStatus.name(), newStartDate, newEndDate, newPartnershipType);
+        Person savedPerson2 = personRepo.findByTenantIdAndId(tenantId, person2Id).orElse(person2);
         
         Map<String, Object> newValues = Map.of(
                 "status", newStatus.name(),

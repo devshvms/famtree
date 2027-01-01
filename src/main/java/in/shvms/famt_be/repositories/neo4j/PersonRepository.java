@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 
 import in.shvms.famt_be.entity.Person;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,4 +28,14 @@ public interface PersonRepository extends Neo4jRepository<Person, UUID> {
     boolean isAncestorOf(@Param("tenantId") String tenantId,
                          @Param("ancestorId") String ancestorId,
                          @Param("descendantId") String descendantId);
+
+    @Query("MATCH (a:Person {tenantId: $tenantId, id: $person1Id})-[r:SPOUSAL]-(b:Person {tenantId: $tenantId, id: $person2Id}) "
+            + "SET r.status = $status, r.startDate = $startDate, r.endDate = $endDate, r.partnershipType = $partnershipType")
+    void updateSpousalRelation(@Param("tenantId") String tenantId,
+                               @Param("person1Id") String person1Id,
+                               @Param("person2Id") String person2Id,
+                               @Param("status") String status,
+                               @Param("startDate") LocalDate startDate,
+                               @Param("endDate") LocalDate endDate,
+                               @Param("partnershipType") String partnershipType);
 }

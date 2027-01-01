@@ -191,6 +191,7 @@ class FamilyApiIT extends AbstractIntegrationTest {
                 .body().get("id").asText();
         String asha = createPerson("Asha");
         addRelative(asha, "CHILD", "Meera", "");
+        addRelative(asha, "SPOUSE", "Ravi", "");
         String path = people() + "/" + asha;
 
         JsonNode updated = call(HttpMethod.PUT, path, admin,
@@ -211,6 +212,13 @@ class FamilyApiIT extends AbstractIntegrationTest {
         assertThat(node.get("lineageId").isNull()).isTrue();
         assertThat(node.get("deceased").asBoolean()).isFalse();
         assertThat(graph.get("parentChildLinks")).hasSize(1);
+        assertThat(graph.get("spousalLinks")).hasSize(1);
+
+        assertThat(call(HttpMethod.DELETE, path, admin, null).status()).isEqualTo(204);
+        JsonNode after = get("/api/v1/tenants/" + tenantId + "/family-graph").body();
+        assertThat(after.get("people")).as("deleting a person keeps their relatives").hasSize(2);
+        assertThat(after.get("parentChildLinks")).isEmpty();
+        assertThat(after.get("spousalLinks")).isEmpty();
     }
 
     @Test
