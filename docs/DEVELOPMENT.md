@@ -108,9 +108,13 @@ Worth knowing before you build on top — see the review notes for detail.
 - `UserController` has no authorization checks and returns password hashes.
 - `POST /api/auth/register-admin` is public and does not check whether a tenant
   already has an admin.
-- The activation endpoints (`first-login`, `verify-otp`, `resend-otp`,
-  `set-password`) are not in the `permitAll` list, so the users who need them
-  cannot reach them.
+- ~~The activation endpoints are not in the `permitAll` list.~~ Fixed: all four
+  are now public, guarded by `AuthEndpointAccessIT`. They are gated by one-time
+  secrets (emailed PIN, then OTP, then the `emailVerified` flag) rather than by
+  a token, because an activating user does not have one yet. Note that
+  `set-password` trusts `emailVerified` alone, so between OTP verification and
+  password choice, anyone who knows the email address can set the password.
+  Closing that needs a short-lived token issued by `verify-otp`.
 - Bean validation annotations are inert (no Hibernate Validator on the classpath).
 - No CORS configuration, so browser clients are blocked.
 - `LocationService.updateLocation` regenerates the ID by delete-and-recreate,

@@ -52,6 +52,15 @@ variable alone; controllers call `validateTenantAccess`).
   `PersonController`/`EventController`/`LineageController` are the current
   pattern. Follow the latter; don't copy the former.
 
+## API collection
+
+`api/bruno/` is a Bruno collection covering all 56 endpoints, organised by
+resource, with the nine-step authentication journey numbered in order. Open the
+folder in Bruno and copy `environments/local.example.bru` to `local.bru` (which
+is git-ignored) to fill in real credentials. It is the closest thing to an
+executable spec for this API - when code and collection disagree, check which
+one is wrong before changing either.
+
 ## Testing
 
 ```bash
