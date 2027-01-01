@@ -83,7 +83,7 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "User account is disabled or not activated"));
         } catch (BadCredentialsException e) {
-            userService.recordFailedLogin(request.getUsername());
+            userService.recordFailedLogin(authRequest.getUsername());
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "Invalid username or password"));
         } catch (Exception e) {
