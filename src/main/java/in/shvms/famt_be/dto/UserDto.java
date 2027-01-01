@@ -2,8 +2,9 @@ package in.shvms.famt_be.dto;
 
 import in.shvms.famt_be.entity.User;
 import in.shvms.famt_be.entity.UserRole;
+import in.shvms.famt_be.util.Timestamps;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.Set;
 
 /**
@@ -19,11 +20,11 @@ public record UserDto(
         boolean isActive,
         boolean emailVerified,
         boolean firstTimeLogin,
-        LocalDateTime lastLoginAt
+        OffsetDateTime lastLoginAt
 ) {
     public static UserDto from(User user) {
         return new UserDto(user.getId(), user.getTenantId(), user.getUsername(), user.getDisplayName(),
                 user.getRoles(), user.isActive(), user.isEmailVerified(), user.isFirstTimeLogin(),
-                user.getLastLoginAt());
+                Timestamps.withOffset(user.getLastLoginAt()));
     }
 }

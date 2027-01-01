@@ -2,9 +2,12 @@ package in.shvms.famt_be;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.shvms.famt_be.entity.Location;
+import in.shvms.famt_be.entity.LocationType;
 import in.shvms.famt_be.entity.User;
 import in.shvms.famt_be.entity.UserRole;
 import in.shvms.famt_be.repositories.mongo.UserRepository;
+import in.shvms.famt_be.repositories.neo4j.LocationRepository;
 import in.shvms.famt_be.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +38,8 @@ class FamilyApiIT extends AbstractIntegrationTest {
     private MockMvc mockMvc;
     @Autowired
     private UserRepository userRepo;
+    @Autowired
+    private LocationRepository locationRepo;
     @Autowired
     private PasswordEncoder passwordEncoder;
 
@@ -323,6 +328,35 @@ class FamilyApiIT extends AbstractIntegrationTest {
         JsonNode page = get("/api/v1/tenants/" + tenantId + "/audit-logs?entityType=Person&action=CREATE").body();
         assertThat(page.get("total").asInt()).isEqualTo(1);
         assertThat(page.get("items").get(0).get("actor").asText()).isEqualTo(adminEmail);
+        assertThat(page.get("items").get(0).get("timestamp").asText())
+                .as("times must say which zone they are in").matches(".*(Z|[+-]\\d\\d:\\d\\d)$");
+    }
+
+    @Test
+    void aPlaceComesWithItsParents() throws Exception {
+        Location country = new Location();
+        country.setId("country-family-api-it");
+        country.setLocationName("Testland");
+        country.setLocationType(LocationType.COUNTRY);
+        locationRepo.save(country);
+        String parent = country.getId();
+        for (String type : new String[]{"STATE", "DISTRICT"}) {
+            Response created = post("/api/v1/locations",
+                    "{\"locationName\":\"Some %s\",\"locationType\":\"%s\",\"parentLocationId\":\"%s\"}"
+                            .formatted(type.toLowerCase(), type, parent));
+            assertThat(created.status()).as("%s", created.body()).isEqualTo(201);
+            parent = created.body().get("id").asText();
+        }
+
+        JsonNode district = get("/api/v1/locations/" + parent).body();
+        assertThat(district.at("/parentLocation/locationType").asText()).isEqualTo("STATE");
+        assertThat(district.at("/parentLocation/parentLocation/locationName").asText()).isEqualTo("Testland");
+
+        // And someone can live there
+        String person = post(people(), "{\"firstName\":\"Asha\",\"gender\":\"FEMALE\",\"currentResidenceId\":\"%s\"}"
+                .formatted(parent)).body().get("id").asText();
+        assertThat(get(people() + "/" + person).body().at("/currentResidence/fullPath").asText())
+                .contains("Testland");
     }
 
     @Test

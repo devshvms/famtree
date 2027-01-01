@@ -4,6 +4,7 @@ import in.shvms.famt_be.dto.AuditLogPageDto;
 import in.shvms.famt_be.entity.AuditLog;
 import in.shvms.famt_be.entity.User;
 import in.shvms.famt_be.repositories.mongo.UserRepository;
+import in.shvms.famt_be.util.Timestamps;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -59,7 +60,7 @@ public class AuditLogService {
                 .collect(Collectors.toMap(User::getId, User::getUsername));
         List<AuditLogPageDto.Entry> items = logs.stream()
                 .map(log -> new AuditLogPageDto.Entry(
-                        log.getId(), log.getTimestamp(),
+                        log.getId(), Timestamps.withOffset(log.getTimestamp()),
                         usernames.getOrDefault(log.getUserId(), log.getUserId()),
                         log.getAction(), log.getEntityType(), log.getEntityId(), log.getDetails()))
                 .toList();
