@@ -1,0 +1,19 @@
+meta {
+  name: Get Location by ID
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{base_url}}/api/v1/locations/:locationId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  locationId: IN
+}
+
+settings {
+  encodeUrl: true
+}

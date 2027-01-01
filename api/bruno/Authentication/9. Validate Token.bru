@@ -1,0 +1,15 @@
+meta {
+  name: 9. Validate Token
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{base_url}}/api/auth/validate
+  body: none
+  auth: inherit
+}
+
+settings {
+  encodeUrl: true
+}

@@ -1,0 +1,38 @@
+meta {
+  name: 3. Admin Login
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/api/auth/login
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "username": "{{admin_email}}",
+    "password": "{{admin_password}}"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+      var jsonData = res.getBody();
+      bru.setVar('jwt_token', jsonData.token);
+      bru.setVar('tenant_id', jsonData.tenantId);
+      bru.setVar('user_id', jsonData.userId);
+      console.log('JWT Token saved');
+      console.log('Token:', jsonData.token);
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

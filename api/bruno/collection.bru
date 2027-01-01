@@ -1,0 +1,35 @@
+meta {
+  name: Family Tree Management API
+}
+
+auth {
+  mode: bearer
+}
+
+auth:bearer {
+  token: {{jwt_token}}
+}
+
+vars:pre-request {
+  base_url: http://localhost:8080
+  jwt_token: 
+  tenant_id: 
+  user_id: 
+}
+
+script:pre-request {
+  // This script runs before every request
+  // Auto-attach JWT token if available
+  const token = bru.getVar('jwt_token');
+  if (token) {
+  //     req.getHeaders().add({
+  //         key: 'Authorization',
+  //         value: 'Bearer ' + token
+  //     });
+    req.setHeader('Authorization', 'Bearer ' + token);
+  }
+}
+
+docs {
+  Complete API collection for multi-tenant family tree management system
+}

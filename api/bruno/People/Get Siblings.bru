@@ -1,0 +1,19 @@
+meta {
+  name: Get Siblings
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/people/:personId/siblings
+  body: none
+  auth: inherit
+}
+
+params:path {
+  personId: {{person_id}}
+}
+
+settings {
+  encodeUrl: true
+}

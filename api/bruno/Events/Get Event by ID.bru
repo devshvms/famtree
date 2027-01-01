@@ -1,0 +1,19 @@
+meta {
+  name: Get Event by ID
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/events/:eventId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  eventId: {{event_id}}
+}
+
+settings {
+  encodeUrl: true
+}

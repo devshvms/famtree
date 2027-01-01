@@ -1,0 +1,26 @@
+meta {
+  name: Add Friend Relationship
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/people/relationships/friend
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "person1Id": "person1-uuid-here",
+    "person2Id": "person2-uuid-here"
+  }
+}
+
+settings {
+  encodeUrl: true
+}

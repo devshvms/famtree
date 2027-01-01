@@ -1,0 +1,19 @@
+meta {
+  name: Get Ancestors of Location
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{base_url}}/api/v1/locations/:locationId/ancestors
+  body: none
+  auth: inherit
+}
+
+params:path {
+  locationId: dis_karna_banga
+}
+
+settings {
+  encodeUrl: true
+}

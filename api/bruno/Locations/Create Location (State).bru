@@ -1,0 +1,27 @@
+meta {
+  name: Create Location (State)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/api/v1/locations
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "locationName": "Karnataka",
+    "locationType": "STATE",
+    "parentLocationId": "IN"
+  }
+}
+
+settings {
+  encodeUrl: true
+}

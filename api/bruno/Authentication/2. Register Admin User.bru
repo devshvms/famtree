@@ -1,0 +1,35 @@
+meta {
+  name: 2. Register Admin User
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/api/auth/register-admin
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "username": "{{admin_email}}",
+    "password": "{{admin_password}}",
+    "tenantId": "{{tenant_id}}"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+      var jsonData = res.getBody();
+      bru.setVar('user_id', jsonData.id);
+      console.log('Admin User ID saved:', jsonData.id);
+  }
+}
+
+settings {
+  encodeUrl: true
+}

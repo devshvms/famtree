@@ -1,0 +1,34 @@
+meta {
+  name: Update Person
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/people/:personId
+  body: json
+  auth: inherit
+}
+
+params:path {
+  personId: {{person_id}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "firstName": "John",
+    "lastName": "Smith Jr.",
+    "gender": "MALE",
+    "dateOfBirth": "1980-05-15",
+    "maidenName": null,
+    "petName": "Johnny"
+  }
+}
+
+settings {
+  encodeUrl: true
+}

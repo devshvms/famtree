@@ -1,0 +1,15 @@
+meta {
+  name: Get All Lineages
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/lineages
+  body: none
+  auth: inherit
+}
+
+settings {
+  encodeUrl: true
+}

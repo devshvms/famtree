@@ -1,0 +1,19 @@
+meta {
+  name: Get Location Path
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{base_url}}/api/v1/locations/:locationId/path
+  body: none
+  auth: inherit
+}
+
+params:path {
+  locationId: dis_karna_banga
+}
+
+settings {
+  encodeUrl: true
+}

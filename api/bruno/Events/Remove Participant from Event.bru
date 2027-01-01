@@ -1,0 +1,20 @@
+meta {
+  name: Remove Participant from Event
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/events/:eventId/participants/:personId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  eventId: {{event_id}}
+  personId: {{person_id}}
+}
+
+settings {
+  encodeUrl: true
+}

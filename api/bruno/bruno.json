@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "name": "Family Tree Management API",
+  "type": "collection",
+  "ignore": [
+    "node_modules",
+    ".git"
+  ]
+}

@@ -1,0 +1,30 @@
+meta {
+  name: Update Lineage
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/lineages/:lineageId
+  body: json
+  auth: inherit
+}
+
+params:path {
+  lineageId: {{lineage_id}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "name": "Smith Lineage - Updated",
+    "description": "Updated description"
+  }
+}
+
+settings {
+  encodeUrl: true
+}
