@@ -15,6 +15,7 @@
 	<description>Family tree backend</description>
 	<properties>
 		<java.version>17</java.version>
+		<springdoc.version>2.8.5</springdoc.version>
 		<testcontainers.version>1.20.4</testcontainers.version>
 		<jacoco.version>0.8.12</jacoco.version>
 	</properties>
@@ -81,7 +82,10 @@
 		<dependency>
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-			<version>2.2.0</version>
+			<!-- 2.2.0 targets Spring Boot 3.1/3.2; on Boot 3.4 (Spring 6.2) it dies
+			     with NoSuchMethodError: ControllerAdviceBean.<init>(Object),
+			     which that constructor's removal in Spring 6.2 causes. -->
+			<version>${springdoc.version}</version>
 		</dependency>
 
 		<dependency>
