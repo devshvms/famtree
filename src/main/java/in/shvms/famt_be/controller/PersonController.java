@@ -181,6 +181,37 @@ public class PersonController {
         }
     }
 
+    @PostMapping("/{id}/relatives")
+    @Operation(summary = "Add a relative",
+              description = "Create a person and link them as a PARENT, CHILD, SPOUSE or SIBLING in one step")
+    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
+    public ResponseEntity<?> addRelative(
+            @PathVariable String tenantId,
+            @PathVariable UUID id,
+            @RequestBody RelationshipDto.AddRelativeRequest request) {
+        try {
+            validateTenantAccess(tenantId);
+            request.validate();
+
+            Person relative = personService.addRelative(
+                    tenantId, securityContext.getCurrentUserId(), id, request.relation(),
+                    entityMapper.toPersonEntity(request.person(), tenantId),
+                    request.otherParentId(), request.parentChildType(),
+                    request.spousalStatus(), request.startDate());
+
+            return new ResponseEntity<>(entityMapper.toPersonDto(relative), HttpStatus.CREATED);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", e.getMessage()));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", e.getMessage()));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", String.valueOf(e.getMessage())));
+        }
+    }
+
     // ========== PARENT-CHILD RELATIONSHIPS ==========
 
     @PostMapping("/relationships/parent-child")
@@ -331,6 +362,34 @@ public class PersonController {
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/relationships/spousal")
+    @Operation(summary = "Update spousal relationship", description = "Change status or dates, for example after a divorce")
+    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
+    public ResponseEntity<?> updateSpousalRelation(
+            @PathVariable String tenantId,
+            @RequestBody RelationshipDto.SpousalRelationRequest request) {
+        try {
+            validateTenantAccess(tenantId);
+            request.validate();
+
+            Person person = personService.updateSpousalRelation(
+                    tenantId, securityContext.getCurrentUserId(),
+                    request.person1Id(), request.person2Id(), request.status(),
+                    request.startDate(), request.endDate(), request.partnershipType());
+
+            return ResponseEntity.ok(entityMapper.toPersonDto(person));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", e.getMessage()));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", e.getMessage()));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", String.valueOf(e.getMessage())));
         }
     }
 

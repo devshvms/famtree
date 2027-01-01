@@ -1,0 +1,15 @@
+meta {
+  name: Get Family Graph
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/family-graph
+  body: none
+  auth: inherit
+}
+
+settings {
+  encodeUrl: true
+}

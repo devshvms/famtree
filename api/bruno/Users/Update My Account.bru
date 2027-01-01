@@ -1,0 +1,25 @@
+meta {
+  name: Update My Account
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{base_url}}/api/v1/users/me
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "displayName": "John Smith"
+  }
+}
+
+settings {
+  encodeUrl: true
+}

@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * marks every one of these requests {@code auth: none} for that reason.
  *
  * <p>If any of them sits behind {@code anyRequest().authenticated()}, Spring
- * Security rejects it with an empty 403 before the controller is reached, and
+ * Security rejects it with a 401 before the controller is reached, and
  * the account can never be activated. These tests assert the requests arrive at
  * the controller - they are expected to fail on business grounds (no such
  * user), which is what a populated {@code error} body proves.
@@ -31,7 +31,7 @@ class AuthEndpointAccessIT extends AbstractIntegrationTest {
     private MockMvc mockMvc;
 
     /**
-     * Asserts the endpoint is publicly routable: not an empty 403 from the
+     * Asserts the endpoint is publicly routable: not a 401 from the
      * security filter chain, but a real controller response.
      */
     private void assertReachableWithoutToken(String path, String json) throws Exception {
@@ -40,16 +40,12 @@ class AuthEndpointAccessIT extends AbstractIntegrationTest {
                         .content(json))
                 .andReturn();
 
-        int status = result.getResponse().getStatus();
         String body = result.getResponse().getContentAsString();
 
-        assertThat(status)
-                .as("%s must not be blocked by the security filter chain; "
-                        + "a user activating their account has no token yet", path)
-                .isNotEqualTo(403);
         assertThat(body)
-                .as("%s should return a controller error body, not an empty security rejection", path)
-                .contains("error");
+                .as("%s must reach the controller, not be stopped by the security filter chain", path)
+                .contains("error")
+                .doesNotContain("Please sign in");
     }
 
     @Test
@@ -89,6 +85,6 @@ class AuthEndpointAccessIT extends AbstractIntegrationTest {
                         .content("{\"firstName\":\"Mallory\",\"gender\":\"OTHER\"}"))
                 .andExpect(result -> assertThat(result.getResponse().getStatus())
                         .as("people endpoints must remain authenticated")
-                        .isEqualTo(403));
+                        .isEqualTo(401));
     }
 }

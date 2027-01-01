@@ -40,17 +40,21 @@ public class EntityMapper {
         person.setGender(dto.gender());
         person.setDateOfBirth(dto.dateOfBirth());
         person.setDateOfDeath(dto.dateOfDeath());
+        person.setDeceased(dto.dateOfDeath() != null ? Boolean.TRUE : dto.deceased());
+        person.setBiography(dto.biography());
 
         // Resolve lineage
         if (dto.lineageId() != null) {
-            lineageRepo.findByTenantIdAndId(tenantId, dto.lineageId())
-                    .ifPresent(person::setLineage);
+            person.setLineage(lineageRepo.findByTenantIdAndId(tenantId, dto.lineageId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Lineage not found: " + dto.lineageId())));
         }
 
         // Resolve current residence
         if (dto.currentResidenceId() != null) {
-            locationRepo.findById(dto.currentResidenceId())
-                    .ifPresent(person::setCurrentResidence);
+            person.setCurrentResidence(locationRepo.findById(dto.currentResidenceId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Location not found: " + dto.currentResidenceId())));
         }
 
         // Resolve birth event
@@ -91,7 +95,9 @@ public class EntityMapper {
                 person.getLineage() != null ? person.getLineage().getId() : null,
                 person.getCurrentResidence() != null ? person.getCurrentResidence().getId() : null,
                 person.getBirthEvent() != null ? person.getBirthEvent().getId() : null,
-                person.getDeathEvent() != null ? person.getDeathEvent().getId() : null
+                person.getDeathEvent() != null ? person.getDeathEvent().getId() : null,
+                isDeceased(person),
+                person.getBiography()
         );
     }
 
@@ -214,6 +220,8 @@ public class EntityMapper {
                 person.getGender(),
                 person.getDateOfBirth(),
                 person.getDateOfDeath(),
+                isDeceased(person),
+                person.getBiography(),
                 lineageInfo,
                 locationInfo,
                 parents,
@@ -242,19 +250,22 @@ public class EntityMapper {
 
         // Resolve location
         if (dto.locationId() != null) {
-            locationRepo.findById(dto.locationId())
-                    .ifPresent(event::setLocation);
+            event.setLocation(locationRepo.findById(dto.locationId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Location not found: " + dto.locationId())));
         }
 
-        // Resolve participants
-        Set<Person> participants = new HashSet<>();
+        // Resolve participants. Null means "not specified", so that an update
+        // which omits the field leaves the existing participants alone.
         if (dto.participantIds() != null) {
+            Set<Person> participants = new HashSet<>();
             for (UUID participantId : dto.participantIds()) {
-                personRepo.findByTenantIdAndId(tenantId, participantId)
-                        .ifPresent(participants::add);
+                participants.add(personRepo.findByTenantIdAndId(tenantId, participantId)
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "Person not found: " + participantId)));
             }
+            event.setParticipants(participants);
         }
-        event.setParticipants(participants);
 
         return event;
     }
@@ -312,6 +323,10 @@ public class EntityMapper {
     }
 
     // ========== HELPER METHODS ==========
+
+    private static boolean isDeceased(Person person) {
+        return person.getDateOfDeath() != null || Boolean.TRUE.equals(person.getDeceased());
+    }
 
     /**
      * Convert Person to PersonSummaryDto

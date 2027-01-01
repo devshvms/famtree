@@ -92,10 +92,10 @@ class UserActivationIT extends AbstractIntegrationTest {
 
         assertThat(otp).hasSize(6).containsOnlyDigits();
 
-        userService.verifyOTP(EMAIL, otp);
+        String setupToken = (String) userService.verifyOTP(EMAIL, otp).get("setupToken");
         assertThat(userRepo.findByUsername(EMAIL).orElseThrow().isEmailVerified()).isTrue();
 
-        userService.setNewPassword(EMAIL, "MySecure123!Password");
+        userService.setNewPassword(EMAIL, "MySecure123!Password", setupToken);
 
         User activated = userRepo.findByUsername(EMAIL).orElseThrow();
         assertThat(activated.isActive()).isTrue();
@@ -116,7 +116,7 @@ class UserActivationIT extends AbstractIntegrationTest {
         String pin = createUserAndCapturePin();
         startLoginAndCaptureOtp(pin);
 
-        assertThatThrownBy(() -> userService.setNewPassword(EMAIL, "MySecure123!Password"))
+        assertThatThrownBy(() -> userService.setNewPassword(EMAIL, "MySecure123!Password", null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("verify your email");
     }
@@ -125,10 +125,34 @@ class UserActivationIT extends AbstractIntegrationTest {
     void enforcesPasswordStrength() {
         String pin = createUserAndCapturePin();
         String otp = startLoginAndCaptureOtp(pin);
-        userService.verifyOTP(EMAIL, otp);
+        String setupToken = (String) userService.verifyOTP(EMAIL, otp).get("setupToken");
 
-        assertThatThrownBy(() -> userService.setNewPassword(EMAIL, "weakpass"))
+        assertThatThrownBy(() -> userService.setNewPassword(EMAIL, "weakpass", setupToken))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void knowingTheEmailIsNotEnoughToSetThePassword() {
+        String pin = createUserAndCapturePin();
+        userService.verifyOTP(EMAIL, startLoginAndCaptureOtp(pin));
+
+        assertThatThrownBy(() -> userService.setNewPassword(EMAIL, "MySecure123!Password", "guess"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(userRepo.findByUsername(EMAIL).orElseThrow().isActive()).isFalse();
+    }
+
+    @Test
+    void locksAfterRepeatedWrongOtps() {
+        String pin = createUserAndCapturePin();
+        String otp = startLoginAndCaptureOtp(pin);
+        String wrong = otp.equals("000000") ? "111111" : "000000";
+
+        for (int i = 0; i < 5; i++) {
+            assertThatThrownBy(() -> userService.verifyOTP(EMAIL, wrong))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        assertThatThrownBy(() -> userService.verifyOTP(EMAIL, otp)).isInstanceOf(SecurityException.class);
     }
 
     @Test

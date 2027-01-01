@@ -60,6 +60,14 @@ public class Person {
     @Property("dateOfDeath")
     private LocalDate dateOfDeath;
 
+    /**
+     * True when the person is known to have died but the date is not. Old
+     * generations rarely have a recorded date of death.
+     */
+    private Boolean deceased;
+
+    private String biography;
+
     @Relationship(type = "BORN_IN_EVENT", direction = Relationship.Direction.OUTGOING)
     @EqualsAndHashCode.Exclude
     @ToString.Exclude

@@ -1,0 +1,31 @@
+meta {
+  name: Add Relative
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/people/{{person_id}}/relatives
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "relation": "CHILD",
+    "person": {
+      "firstName": "Sarah",
+      "lastName": "Smith",
+      "gender": "FEMALE"
+    },
+    "parentChildType": "BIOLOGICAL"
+  }
+}
+
+settings {
+  encodeUrl: true
+}

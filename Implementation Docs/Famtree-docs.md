@@ -726,7 +726,7 @@ The Family Tree Management System is a comprehensive multi-tenant SaaS applicati
 | POST | `/api/auth/first-login` | None | First login with PIN, triggers OTP |
 | POST | `/api/auth/verify-otp` | None | Verify OTP after first login |
 | POST | `/api/auth/resend-otp` | None | Resend OTP if expired |
-| POST | `/api/auth/set-password` | None | Set permanent password |
+| POST | `/api/auth/set-password` | None | Set permanent password; needs the `setupToken` from verify-otp |
 | GET | `/api/auth/validate` | Any | Validate JWT token |
 
 ### Locations
@@ -746,6 +746,15 @@ The Family Tree Management System is a comprehensive multi-tenant SaaS applicati
 | PUT | `/api/v1/locations/{id}` | Admin | Update location name |
 | DELETE | `/api/v1/locations/{id}` | Admin | Delete location (no children) |
 | GET | `/api/v1/locations/stats` | Any | Get location statistics |
+
+### Family
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/api/v1/tenants/{tid}` | Any | Get the family's name |
+| PUT | `/api/v1/tenants/{tid}` | Admin | Rename the family |
+| GET | `/api/v1/tenants/{tid}/family-graph` | Any | All people and relationships as nodes and edges |
+| GET | `/api/v1/tenants/{tid}/audit-logs` | Admin | Search the audit log: entityType, action, from, to, page, size |
 
 ### Lineages
 
@@ -768,6 +777,7 @@ The Family Tree Management System is a comprehensive multi-tenant SaaS applicati
 | GET | `/api/v1/tenants/{tid}/people/{id}/parents` | Any | Get parents |
 | GET | `/api/v1/tenants/{tid}/people/{id}/spouses` | Any | Get spouses |
 | GET | `/api/v1/tenants/{tid}/people/{id}/siblings` | Any | Get siblings |
+| POST | `/api/v1/tenants/{tid}/people/{id}/relatives` | User | Create a person and link them as PARENT, CHILD, SPOUSE or SIBLING |
 | POST | `/api/v1/tenants/{tid}/people` | User | Create person |
 | PUT | `/api/v1/tenants/{tid}/people/{id}` | User | Update person |
 | DELETE | `/api/v1/tenants/{tid}/people/{id}` | Admin | Delete person |
@@ -779,6 +789,7 @@ The Family Tree Management System is a comprehensive multi-tenant SaaS applicati
 | POST | `/api/v1/tenants/{tid}/people/relationships/parent-child` | User | Add parent-child relation |
 | DELETE | `/api/v1/tenants/{tid}/people/relationships/parent-child` | User | Remove parent-child |
 | POST | `/api/v1/tenants/{tid}/people/relationships/spousal` | User | Add spousal relation |
+| PUT | `/api/v1/tenants/{tid}/people/relationships/spousal` | User | Update spousal status or dates |
 | DELETE | `/api/v1/tenants/{tid}/people/relationships/spousal` | User | Remove spousal |
 | POST | `/api/v1/tenants/{tid}/people/relationships/friend` | User | Add friend relation |
 
@@ -799,6 +810,9 @@ The Family Tree Management System is a comprehensive multi-tenant SaaS applicati
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
+| GET | `/api/v1/users/me` | Any | Get own account |
+| PUT | `/api/v1/users/me` | Any | Update own display name |
+| POST | `/api/v1/users/me/password` | Any | Change own password |
 | GET | `/api/v1/users/tenants/{tid}` | Admin | Get all users |
 | GET | `/api/v1/users/tenants/{tid}/{id}` | Admin | Get user by ID |
 | PUT | `/api/v1/users/tenants/{tid}/{id}` | Admin | Update user |
