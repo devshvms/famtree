@@ -7,9 +7,9 @@
 # when the graph has no Earth node yet.
 set -euo pipefail
 
-SEED_FILE="/seed-data/Countries"
+SEED_FILE="${SEED_FILE:-/seed-data/Countries}"
 PASSWORD="${NEO4J_PASSWORD:-famtree-local-dev}"
-CYPHER=(cypher-shell -a "bolt://neo4j:7687" -u neo4j -p "$PASSWORD" --format plain)
+CYPHER=(cypher-shell -a "${NEO4J_ADDRESS:-bolt://neo4j:7687}" -u neo4j -p "$PASSWORD" --format plain)
 
 if [[ ! -f "$SEED_FILE" ]]; then
   echo "seed: $SEED_FILE not found - nothing to load" >&2

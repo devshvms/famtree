@@ -72,6 +72,15 @@ build: ## Package the jar (no tests)
 docker-build: ## Build the application container image
 	docker build -t famtree-be:local .
 
+.PHONY: all-in-one
+all-in-one: ## Build and run everything, web app included, in ONE container
+	docker build -f docker/all-in-one/Dockerfile -t famtree .
+	-docker rm -f famtree 2>/dev/null
+	docker run -d --name famtree -p 8080:8080 -p 127.0.0.1:8025:8025 -v famtree-data:/data famtree
+	@echo "  Starting; takes about a minute.  Follow it with: docker logs -f famtree"
+	@echo "  App    http://localhost:8080"
+	@echo "  Mail   http://localhost:8025   (invitation PINs and sign-in codes)"
+
 # ----------------------------------------------------------------- the tests
 .PHONY: test
 test: ## Unit tests only - no Docker required
