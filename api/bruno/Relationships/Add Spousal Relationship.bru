@@ -1,0 +1,30 @@
+meta {
+  name: Add Spousal Relationship
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/people/relationships/spousal
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "person1Id": "person1-uuid-here",
+    "person2Id": "person2-uuid-here",
+    "status": "MARRIED",
+    "startDate": "2005-06-15",
+    "endDate": null,
+    "partnershipType": "Marriage"
+  }
+}
+
+settings {
+  encodeUrl: true
+}

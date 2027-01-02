@@ -1,0 +1,15 @@
+meta {
+  name: Get Location Statistics
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{base_url}}/api/v1/locations/stats
+  body: none
+  auth: inherit
+}
+
+settings {
+  encodeUrl: true
+}

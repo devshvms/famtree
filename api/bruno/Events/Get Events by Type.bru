@@ -1,0 +1,19 @@
+meta {
+  name: Get Events by Type
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/events/search/by-type?eventType=Wedding
+  body: none
+  auth: inherit
+}
+
+params:query {
+  eventType: Wedding
+}
+
+settings {
+  encodeUrl: true
+}

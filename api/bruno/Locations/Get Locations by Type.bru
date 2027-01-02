@@ -1,0 +1,19 @@
+meta {
+  name: Get Locations by Type
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{base_url}}/api/v1/locations/type/:locationType
+  body: none
+  auth: inherit
+}
+
+params:path {
+  locationType: STATE
+}
+
+settings {
+  encodeUrl: true
+}

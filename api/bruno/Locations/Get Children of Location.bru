@@ -1,0 +1,19 @@
+meta {
+  name: Get Children of Location
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{base_url}}/api/v1/locations/:locationId/children
+  body: none
+  auth: inherit
+}
+
+params:path {
+  locationId: IN
+}
+
+settings {
+  encodeUrl: true
+}

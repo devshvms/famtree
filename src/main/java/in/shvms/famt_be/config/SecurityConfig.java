@@ -42,6 +42,18 @@ public class SecurityConfig {
                                 "/api/auth/tenants",
                                 "/api/auth/register-admin",
                                 "/api/auth/validate",
+                                // Standard-user activation. These must be public:
+                                // the user is created inactive and holds no token
+                                // until set-password completes. Each is gated by a
+                                // one-time secret instead - the emailed PIN, then
+                                // the OTP, then the emailVerified flag.
+                                "/api/auth/first-login",
+                                "/api/auth/verify-otp",
+                                "/api/auth/resend-otp",
+                                "/api/auth/set-password",
+                                // liveness probe for docker compose / CI / k8s
+                                "/actuator/health",
+                                "/actuator/health/**",
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui.html"

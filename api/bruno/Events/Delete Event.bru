@@ -1,0 +1,19 @@
+meta {
+  name: Delete Event
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/events/:eventId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  eventId: {{event_id}}
+}
+
+settings {
+  encodeUrl: true
+}

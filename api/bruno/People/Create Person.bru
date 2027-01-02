@@ -1,0 +1,38 @@
+meta {
+  name: Create Person
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/people
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "firstName": "John",
+    "lastName": "Smith",
+    "gender": "MALE",
+    "dateOfBirth": "1980-05-15",
+    "lineageId": "{{lineage_id}}",
+    "currentResidenceId": "dis_karna_banga"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+      var jsonData = res.getBody();
+      bru.setVar('person_id', jsonData.id);
+      console.log('Person ID saved:', jsonData.id);
+  }
+}
+
+settings {
+  encodeUrl: true
+}

@@ -1,0 +1,15 @@
+meta {
+  name: Get Earth
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{base_url}}/api/v1/locations/earth
+  body: none
+  auth: inherit
+}
+
+settings {
+  encodeUrl: true
+}

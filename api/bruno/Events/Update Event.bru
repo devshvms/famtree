@@ -1,0 +1,32 @@
+meta {
+  name: Update Event
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/events/:eventId
+  body: json
+  auth: inherit
+}
+
+params:path {
+  eventId: {{event_id}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "eventType": "Wedding",
+    "eventDate": "2005-06-15",
+    "description": "Updated: John and Mary's grand wedding ceremony",
+    "locationId": "dis_karna_banga"
+  }
+}
+
+settings {
+  encodeUrl: true
+}

@@ -271,7 +271,7 @@ public class AuthController {
             );
             
             // Remove password from response
-            newUser.setPassword(null);
+            newUser.setPassword("******"); // User.password is @NonNull - a null here throws a 500
             newUser.setVerificationToken(null);
             
             return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(

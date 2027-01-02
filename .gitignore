@@ -36,3 +36,11 @@ build/
 
 ### Credentials ###
 creds.properties
+# --- local dev ---
+.env
+
+### Bruno ###
+# Environment files hold real logins; only the *.example.bru templates are shared.
+api/bruno/environments/*
+!api/bruno/environments/*.example.bru
+api/bruno/**/.env

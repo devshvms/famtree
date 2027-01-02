@@ -1,0 +1,33 @@
+meta {
+  name: 1. Create Tenant
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/api/auth/tenants
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "name": "Smith Family"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+      var jsonData = res.getBody();
+      bru.setVar('tenant_id', jsonData.id);
+      console.log('Tenant ID saved:', jsonData.id);
+  }
+}
+
+settings {
+  encodeUrl: true
+}

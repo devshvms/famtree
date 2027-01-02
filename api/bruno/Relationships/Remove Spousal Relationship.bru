@@ -1,0 +1,20 @@
+meta {
+  name: Remove Spousal Relationship
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/people/relationships/spousal?person1Id=person1-uuid&person2Id=person2-uuid
+  body: none
+  auth: inherit
+}
+
+params:query {
+  person1Id: person1-uuid
+  person2Id: person2-uuid
+}
+
+settings {
+  encodeUrl: true
+}

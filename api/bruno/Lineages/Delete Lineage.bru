@@ -1,0 +1,19 @@
+meta {
+  name: Delete Lineage
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/lineages/:lineageId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  lineageId: {{lineage_id}}
+}
+
+settings {
+  encodeUrl: true
+}

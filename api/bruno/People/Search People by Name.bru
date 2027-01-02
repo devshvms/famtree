@@ -1,0 +1,19 @@
+meta {
+  name: Search People by Name
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/people/search?name=John
+  body: none
+  auth: inherit
+}
+
+params:query {
+  name: John
+}
+
+settings {
+  encodeUrl: true
+}

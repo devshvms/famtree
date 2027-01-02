@@ -1,0 +1,20 @@
+meta {
+  name: Search Locations
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{base_url}}/api/v1/locations/search?locationType=DISTRICT&searchTerm=bang
+  body: none
+  auth: inherit
+}
+
+params:query {
+  locationType: DISTRICT
+  searchTerm: bang
+}
+
+settings {
+  encodeUrl: true
+}

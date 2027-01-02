@@ -1,0 +1,31 @@
+meta {
+  name: Update Location
+  type: http
+  seq: 11
+}
+
+put {
+  url: {{base_url}}/api/v1/locations/:locationId
+  body: json
+  auth: inherit
+}
+
+params:path {
+  locationId: dis_karna_banga
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "locationName": "Bengaluru Urban",
+    "locationType": "DISTRICT",
+    "parentLocationId": "sta_india_karna"
+  }
+}
+
+settings {
+  encodeUrl: true
+}

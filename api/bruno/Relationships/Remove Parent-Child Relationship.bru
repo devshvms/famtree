@@ -1,0 +1,20 @@
+meta {
+  name: Remove Parent-Child Relationship
+  type: http
+  seq: 2
+}
+
+delete {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/people/relationships/parent-child?parentId=parent-uuid&childId=child-uuid
+  body: none
+  auth: inherit
+}
+
+params:query {
+  parentId: parent-uuid
+  childId: child-uuid
+}
+
+settings {
+  encodeUrl: true
+}

@@ -1,0 +1,27 @@
+meta {
+  name: 5. First Time Login (PIN)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url}}/api/auth/first-login
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "john.smith@example.com",
+    "pin": "123456"
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
