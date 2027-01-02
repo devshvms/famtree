@@ -38,6 +38,7 @@ FROM axllent/mailpit:latest AS mailpit
 FROM mongo:7-jammy
 ENV JAVA_HOME=/opt/java PATH=/opt/java/bin:/opt/neo4j/bin:$PATH NEO4J_HOME=/opt/neo4j
 COPY --from=java /opt/java/openjdk /opt/java
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 RUN groupadd --gid 10001 famtree \
  && useradd --uid 10001 --gid famtree --create-home famtree \
  && mkdir -p /data /app && chown famtree:famtree /data
