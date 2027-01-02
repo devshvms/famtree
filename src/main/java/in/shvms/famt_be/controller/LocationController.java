@@ -33,7 +33,6 @@ public class LocationController {
      */
     @PostMapping
     @Operation(summary = "Create location", description = "Create a new location (STATE, DISTRICT, TOWN, or VILLAGE)")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
     public ResponseEntity<?> createLocation(@RequestBody LocationDto locationDto) {
         try {
             String tenantId = securityContext.getCurrentTenantId();
@@ -192,7 +191,7 @@ public class LocationController {
      */
     @PutMapping("/{id}")
     @Operation(summary = "Update location", description = "Update location name (type and parent cannot be changed)")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> updateLocation(
             @PathVariable String id,
             @RequestBody LocationDto locationDto) {
@@ -217,7 +216,7 @@ public class LocationController {
      */
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete location", description = "Delete a location (must not have children)")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> deleteLocation(@PathVariable String id) {
         try {
             String tenantId = securityContext.getCurrentTenantId();

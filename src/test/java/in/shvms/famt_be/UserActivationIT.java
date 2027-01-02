@@ -1,6 +1,7 @@
 package in.shvms.famt_be;
 
 import in.shvms.famt_be.entity.User;
+import in.shvms.famt_be.entity.UserStatus;
 import in.shvms.famt_be.repositories.mongo.UserRepository;
 import in.shvms.famt_be.service.EmailService;
 import in.shvms.famt_be.service.UserService;
@@ -51,7 +52,7 @@ class UserActivationIT extends AbstractIntegrationTest {
     }
 
     private String createUserAndCapturePin() {
-        userService.createStandardUser(TENANT, ADMIN, EMAIL, "New Member");
+        userService.inviteMember(TENANT, ADMIN, EMAIL, "New Member");
 
         ArgumentCaptor<String> pin = ArgumentCaptor.forClass(String.class);
         verify(emailService).sendWelcomeEmail(
@@ -79,9 +80,7 @@ class UserActivationIT extends AbstractIntegrationTest {
         assertThat(pin).hasSize(6).containsOnlyDigits();
 
         User stored = userRepo.findByUsername(EMAIL).orElseThrow();
-        assertThat(stored.isActive()).isFalse();
-        assertThat(stored.isEmailVerified()).isFalse();
-        assertThat(stored.isFirstTimeLogin()).isTrue();
+        assertThat(stored.getStatus()).isEqualTo(UserStatus.PENDING_PIN);
         assertThat(stored.getPassword()).isNotEqualTo(pin).startsWith("$2");
     }
 
@@ -92,15 +91,18 @@ class UserActivationIT extends AbstractIntegrationTest {
 
         assertThat(otp).hasSize(6).containsOnlyDigits();
 
-        userService.verifyOTP(EMAIL, otp);
-        assertThat(userRepo.findByUsername(EMAIL).orElseThrow().isEmailVerified()).isTrue();
+        String token = (String) userService.verifyOTP(EMAIL, otp).get("passwordToken");
+        assertThat(token).as("verify-otp must hand back the token set-password needs").isNotBlank();
+        assertThat(userRepo.findByUsername(EMAIL).orElseThrow().getStatus())
+                .isEqualTo(UserStatus.PENDING_PASSWORD);
 
-        userService.setNewPassword(EMAIL, "MySecure123!Password");
+        userService.setNewPassword(EMAIL, token, "MySecure123!Password");
 
         User activated = userRepo.findByUsername(EMAIL).orElseThrow();
-        assertThat(activated.isActive()).isTrue();
-        assertThat(activated.isFirstTimeLogin()).isFalse();
-        assertThat(activated.getPasswordLastChangedAt()).isNotNull();
+        assertThat(activated.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(activated.getVerificationToken())
+                .as("the one-time token must be spent, not left reusable")
+                .isNull();
     }
 
     @Test
@@ -116,26 +118,55 @@ class UserActivationIT extends AbstractIntegrationTest {
         String pin = createUserAndCapturePin();
         startLoginAndCaptureOtp(pin);
 
-        assertThatThrownBy(() -> userService.setNewPassword(EMAIL, "MySecure123!Password"))
+        assertThatThrownBy(() -> userService.setNewPassword(EMAIL, "any-token", "MySecure123!Password"))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("verify your email");
+                .hasMessageContaining("not awaiting a password");
     }
 
     @Test
     void enforcesPasswordStrength() {
         String pin = createUserAndCapturePin();
         String otp = startLoginAndCaptureOtp(pin);
+        String token = (String) userService.verifyOTP(EMAIL, otp).get("passwordToken");
+
+        assertThatThrownBy(() -> userService.setNewPassword(EMAIL, token, "weakpass"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void refusesPasswordSetupWithoutTheOneTimeToken() {
+        String pin = createUserAndCapturePin();
+        String otp = startLoginAndCaptureOtp(pin);
         userService.verifyOTP(EMAIL, otp);
 
-        assertThatThrownBy(() -> userService.setNewPassword(EMAIL, "weakpass"))
+        // Knowing the email address used to be enough once the OTP was verified.
+        assertThatThrownBy(() -> userService.setNewPassword(EMAIL, null, "MySecure123!Password"))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> userService.setNewPassword(EMAIL, "not-the-token", "MySecure123!Password"))
+                .isInstanceOf(SecurityException.class);
+
+        assertThat(userRepo.findByUsername(EMAIL).orElseThrow().getStatus())
+                .as("a refused attempt must not activate the account")
+                .isEqualTo(UserStatus.PENDING_PASSWORD);
+    }
+
+    @Test
+    void spendsTheTokenSoItCannotBeReplayed() {
+        String pin = createUserAndCapturePin();
+        String otp = startLoginAndCaptureOtp(pin);
+        String token = (String) userService.verifyOTP(EMAIL, otp).get("passwordToken");
+
+        userService.setNewPassword(EMAIL, token, "MySecure123!Password");
+
+        assertThatThrownBy(() -> userService.setNewPassword(EMAIL, token, "Attacker123!Password"))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test
     void rejectsDuplicateEmail() {
         createUserAndCapturePin();
 
-        assertThatThrownBy(() -> userService.createStandardUser(TENANT, ADMIN, EMAIL, "Impostor"))
+        assertThatThrownBy(() -> userService.inviteMember(TENANT, ADMIN, EMAIL, "Impostor"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("already exists");
     }

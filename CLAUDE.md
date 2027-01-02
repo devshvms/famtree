@@ -47,10 +47,19 @@ variable alone; controllers call `validateTenantAccess`).
   classpath but Hibernate Validator is not, so `@NotNull`/`@Past`/`@Min` do
   nothing. Only the hand-written `dto.validate()` methods run. Add
   `spring-boot-starter-validation` if you want the annotations to bite.
-- **Two generations of code coexist.** `UserController` is pre-security-rewrite:
-  no `@PreAuthorize`, no tenant check, `getActingUserId()` returns `"system"`.
-  `PersonController`/`EventController`/`LineageController` are the current
-  pattern. Follow the latter; don't copy the former.
+- **Authorization is deny-by-default plus a role check only where it matters.**
+  `SecurityConfig` makes everything outside the auth endpoints `authenticated()`.
+  On top of that, `@PreAuthorize("hasRole('ADMIN')")` marks the genuinely
+  admin-only methods. There is deliberately no annotation meaning "any logged-in
+  user" - 16 methods used to carry `hasAnyRole('TENANT_ADMIN','STANDARD_USER')`,
+  which is what `anyRequest().authenticated()` already says. Every controller
+  also calls `validateTenantAccess(tenantId)`: the path variable is a claim, the
+  token is the credential.
+- **Two roles and three account states, and that is all.** `UserRole` is `ADMIN`
+  or `MEMBER`. `UserStatus` runs `PENDING_PIN` -> `PENDING_PASSWORD` -> `ACTIVE`
+  and replaced three overlapping booleans. A user has one role, not a set.
+- **Never return a `User`.** Use `dto/UserDto`, which has no password field, so
+  the BCrypt hash cannot leak. The old `UserController` serialized the entity.
 
 ## API collection
 
@@ -60,6 +69,23 @@ folder in Bruno and copy `environments/local.example.bru` to `local.bru` (which
 is git-ignored) to fill in real credentials. It is the closest thing to an
 executable spec for this API - when code and collection disagree, check which
 one is wrong before changing either.
+
+## The activation journey
+
+An admin registers themselves into a fresh tenant (`register-admin` refuses once
+that tenant has an admin, which is what stops takeover). They invite members,
+who each get an emailed PIN and walk three steps:
+
+```
+first-login  (PIN)  -> emails an OTP
+verify-otp   (OTP)  -> returns a single-use passwordToken
+set-password (token + new password) -> account becomes ACTIVE
+```
+
+`set-password` requires that token. Without it the endpoint trusted the email
+address alone, so once any account had verified its OTP, anyone who knew the
+address could claim it. Later admins are promoted from members by an existing
+admin; the tenant's last admin cannot be demoted or deleted.
 
 ## Testing
 

@@ -1,0 +1,20 @@
+meta {
+  name: Get Current User
+  type: http
+  seq: 0
+}
+
+get {
+  url: {{base_url}}/api/v1/users/me
+  body: none
+  auth: inherit
+}
+
+docs {
+  The account behind the supplied token. Open to any authenticated user -
+  everything else under /users is administrators only.
+}
+
+settings {
+  encodeUrl: true
+}

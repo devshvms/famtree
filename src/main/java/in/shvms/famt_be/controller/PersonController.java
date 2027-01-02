@@ -45,7 +45,6 @@ public class PersonController {
 
     @PostMapping
     @Operation(summary = "Create person", description = "Create a new person using simplified DTO")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
     public ResponseEntity<?> createPerson(
             @PathVariable String tenantId,
             @Valid @RequestBody PersonDto personDto) {
@@ -122,7 +121,6 @@ public class PersonController {
 
     @PutMapping("/{id}")
     @Operation(summary = "Update person", description = "Update person using DTO")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
     public ResponseEntity<?> updatePerson(
             @PathVariable String tenantId,
             @PathVariable UUID id,
@@ -160,7 +158,7 @@ public class PersonController {
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete person", description = "Delete a person")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> deletePerson(
             @PathVariable String tenantId,
             @PathVariable UUID id) {
@@ -186,7 +184,6 @@ public class PersonController {
     @PostMapping("/relationships/parent-child")
     @Operation(summary = "Add parent-child relationship", 
               description = "Create a parent-child relationship using DTO")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
     public ResponseEntity<?> addParentChildRelation(
             @PathVariable String tenantId,
             @Valid @RequestBody RelationshipDto.ParentChildRelationRequest request) {
@@ -224,7 +221,6 @@ public class PersonController {
 
     @DeleteMapping("/relationships/parent-child")
     @Operation(summary = "Remove parent-child relationship")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
     public ResponseEntity<?> removeParentChildRelation(
             @PathVariable String tenantId,
             @RequestParam UUID parentId,
@@ -297,7 +293,6 @@ public class PersonController {
 
     @PostMapping("/relationships/spousal")
     @Operation(summary = "Add spousal relationship", description = "Create spousal relationship using DTO")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
     public ResponseEntity<?> addSpousalRelation(
             @PathVariable String tenantId,
             @Valid @RequestBody RelationshipDto.SpousalRelationRequest request) {
@@ -336,7 +331,6 @@ public class PersonController {
 
     @DeleteMapping("/relationships/spousal")
     @Operation(summary = "Remove spousal relationship")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
     public ResponseEntity<?> removeSpousalRelation(
             @PathVariable String tenantId,
             @RequestParam UUID person1Id,
@@ -386,7 +380,6 @@ public class PersonController {
 
     @PostMapping("/relationships/friend")
     @Operation(summary = "Add friend relationship")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
     public ResponseEntity<?> addFriendRelation(
             @PathVariable String tenantId,
             @Valid @RequestBody RelationshipDto.FriendRelationRequest request) {

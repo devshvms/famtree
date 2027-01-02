@@ -70,9 +70,9 @@ public class SecurityContextHelper {
     }
 
     /**
-     * Check if current user is a tenant admin
+     * Check if the current user administers their tenant.
      */
-    public boolean isTenantAdmin() {
-        return hasRole("TENANT_ADMIN");
+    public boolean isAdmin() {
+        return hasRole("ADMIN");
     }
 }

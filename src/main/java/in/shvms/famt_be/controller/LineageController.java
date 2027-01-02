@@ -43,7 +43,6 @@ public class LineageController {
 
     @PostMapping
     @Operation(summary = "Create lineage", description = "Create a new lineage/family using DTO")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
     public ResponseEntity<?> createLineage(
             @PathVariable String tenantId,
             @Valid @RequestBody LineageDto lineageDto) {
@@ -120,7 +119,6 @@ public class LineageController {
 
     @PutMapping("/{id}")
     @Operation(summary = "Update lineage", description = "Update lineage information")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
     public ResponseEntity<?> updateLineage(
             @PathVariable String tenantId,
             @PathVariable UUID id,
@@ -158,7 +156,7 @@ public class LineageController {
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete lineage", description = "Delete a lineage (must not have members)")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> deleteLineage(
             @PathVariable String tenantId,
             @PathVariable UUID id) {

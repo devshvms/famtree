@@ -10,7 +10,6 @@ import in.shvms.famt_be.dto.requests.ResendOTPRequest;
 import in.shvms.famt_be.dto.requests.SetPasswordRequest;
 import in.shvms.famt_be.entity.Tenant;
 import in.shvms.famt_be.entity.User;
-import in.shvms.famt_be.entity.UserRole;
 import in.shvms.famt_be.service.CustomUserDetailsService.CustomUserDetails;
 import in.shvms.famt_be.service.TenantService;
 import in.shvms.famt_be.service.UserService;
@@ -30,7 +29,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -45,7 +43,7 @@ public class AuthController {
     private final SecurityContextHelper securityContext;
 
     /**
-     * Regular login for TENANT_ADMIN and activated STANDARD_USER
+     * Password login, for any ACTIVE account
      */
     @PostMapping("/login")
     @Operation(summary = "User login", description = "Authenticate user and get JWT token")
@@ -86,7 +84,7 @@ public class AuthController {
     }
 
     /**
-     * First-time login with PIN (STANDARD_USER only)
+     * First-time login with the invitation PIN; only an account still PENDING_PIN
      * This initiates the email verification process
      */
     @PostMapping("/first-login")
@@ -166,7 +164,8 @@ public class AuthController {
     public ResponseEntity<?> setPassword(@RequestBody SetPasswordRequest request) {
         try {
             Map<String, Object> response = userService.setNewPassword(
-                    request.getEmail(), 
+                    request.getEmail(),
+                    request.getPasswordToken(),
                     request.getNewPassword()
             );
             return ResponseEntity.ok(response);
@@ -222,32 +221,33 @@ public class AuthController {
                         .body(Map.of("error", "Tenant ID is required"));
             }
 
-            User adminUser = userService.createUser(
+            User adminUser = userService.registerAdmin(
                     request.getTenantId(),
-                    "system",
                     request.getUsername(),
-                    request.getPassword(),
-                    Set.of(UserRole.TENANT_ADMIN)
+                    request.getPassword()
             );
 
-            adminUser.setPassword("******");
-            
-            return ResponseEntity.status(HttpStatus.CREATED).body(adminUser);
+            return ResponseEntity.status(HttpStatus.CREATED).body(UserDto.from(adminUser));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", e.getMessage()));
+        } catch (IllegalStateException e) {
+            // The tenant already has an administrator. A refused takeover is a
+            // conflict with existing state, not a server fault.
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Failed to register admin: " + e.getMessage()));
+                    .body(Map.of("error", "Failed to register admin"));
         }
     }
 
     /**
-     * TENANT_ADMIN creates a STANDARD_USER with random PIN (NEW)
+     * An administrator invites a family member, who receives a PIN by email
      */
     @PostMapping("/create-standard-user")
     @Operation(summary = "Create standard user", description = "Admin creates standard user with random PIN")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> createStandardUser(@RequestBody CreateStandardUserRequest request) {
         try {
             String tenantId = securityContext.getCurrentTenantId();
@@ -263,20 +263,16 @@ public class AuthController {
                         .body(Map.of("error", "Display name is required"));
             }
             
-            User newUser = userService.createStandardUser(
+            User newUser = userService.inviteMember(
                     tenantId,
                     actingUserId,
                     request.getEmail(),
                     request.getDisplayName()
             );
             
-            // Remove password from response
-            newUser.setPassword("******"); // User.password is @NonNull - a null here throws a 500
-            newUser.setVerificationToken(null);
-            
             return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                     "message", "User created successfully. Welcome email with temporary PIN sent.",
-                    "user", newUser
+                    "user", UserDto.from(newUser)
             ));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
