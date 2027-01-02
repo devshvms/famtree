@@ -62,7 +62,11 @@ public class SecurityConfig {
                         // Token validation - requires authentication
                         // .requestMatchers("/api/auth/validate").authenticated()
                         
-                        // All other endpoints require authentication
+                        // Everything else needs a token and nothing more. Roles are
+                        // checked per-method with @PreAuthorize, and only where a
+                        // method is genuinely administrator-only - the 16 sites that
+                        // said hasAnyRole('TENANT_ADMIN','STANDARD_USER') were just a
+                        // long way of writing this line.
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> 

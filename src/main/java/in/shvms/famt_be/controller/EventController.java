@@ -43,7 +43,6 @@ public class EventController {
 
     @PostMapping
     @Operation(summary = "Create event", description = "Create a new event using DTO")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
     public ResponseEntity<?> createEvent(
             @PathVariable String tenantId,
             @Valid @RequestBody EventDto eventDto) {
@@ -120,7 +119,6 @@ public class EventController {
 
     @PutMapping("/{id}")
     @Operation(summary = "Update event")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
     public ResponseEntity<?> updateEvent(
             @PathVariable String tenantId,
             @PathVariable UUID id,
@@ -158,7 +156,7 @@ public class EventController {
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete event")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> deleteEvent(
             @PathVariable String tenantId,
             @PathVariable UUID id) {
@@ -204,7 +202,6 @@ public class EventController {
 
     @PostMapping("/{eventId}/participants/{personId}")
     @Operation(summary = "Add participant to event")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
     public ResponseEntity<?> addParticipantToEvent(
             @PathVariable String tenantId,
             @PathVariable UUID eventId,
@@ -230,7 +227,6 @@ public class EventController {
 
     @DeleteMapping("/{eventId}/participants/{personId}")
     @Operation(summary = "Remove participant from event")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'STANDARD_USER')")
     public ResponseEntity<?> removeParticipantFromEvent(
             @PathVariable String tenantId,
             @PathVariable UUID eventId,

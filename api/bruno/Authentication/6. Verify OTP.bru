@@ -21,6 +21,14 @@ body:json {
   }
 }
 
+script:post-response {
+  // verify-otp now hands back a single-use token that set-password requires.
+  if (res.getStatus() === 200 && res.getBody().passwordToken) {
+      bru.setVar('password_token', res.getBody().passwordToken);
+      console.log('password token captured');
+  }
+}
+
 settings {
   encodeUrl: true
 }

@@ -1,115 +1,145 @@
 package in.shvms.famt_be.controller;
 
-import in.shvms.famt_be.entity.User;
+import in.shvms.famt_be.config.SecurityContextHelper;
+import in.shvms.famt_be.dto.UserDto;
 import in.shvms.famt_be.entity.UserRole;
+import in.shvms.famt_be.entity.UserStatus;
 import in.shvms.famt_be.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 
+/**
+ * Reading and administering the accounts inside one tenant.
+ *
+ * <p>This controller predated the security rewrite and trusted everything. It
+ * had no authorization at all, so any authenticated user of any tenant could
+ * read, re-role or delete any other; it took the tenant from the path variable
+ * without checking it against the caller's token; it served the {@code User}
+ * entity complete with BCrypt hash and verification token; and its acting-user
+ * id was the literal string {@code "system"}, so the audit log recorded nothing
+ * useful about who did what.
+ *
+ * <p>Two endpoints are gone rather than fixed. {@code POST /register} took the
+ * role set straight from the request body, which let any caller mint an
+ * administrator in any tenant - {@code /api/auth/register-admin} and
+ * {@code /api/auth/create-standard-user} are the supported ways in, and they
+ * check. {@code POST /authenticate} returned the string
+ * "Authentication successful! JWT Token Placeholder" and never issued a token;
+ * {@code /api/auth/login} is the real one.
+ */
 @RestController
 @RequestMapping("/api/v1/users")
 @RequiredArgsConstructor
+@Tag(name = "Users", description = "Account administration within a tenant")
+@SecurityRequirement(name = "bearerAuth")
 public class UserController {
 
     private final UserService userService;
+    private final SecurityContextHelper securityContext;
 
-    // Placeholder for userId until security is fully implemented
-    private String getActingUserId() {
-        return "system"; // Replace with actual user ID from security context
+    /** The path's tenant is a claim, not a credential; the token decides. */
+    private void validateTenantAccess(String tenantId) {
+        if (!tenantId.equals(securityContext.getCurrentTenantId())) {
+            throw new SecurityException("Access denied: tenant ID mismatch");
+        }
     }
 
-    @PostMapping("/register")
-    public ResponseEntity<User> registerUser(
-            @RequestBody Map<String, Object> payload) {
+    @GetMapping("/me")
+    @Operation(summary = "Current user", description = "The account behind the supplied token")
+    public ResponseEntity<?> getCurrentUser() {
         try {
-            String username = (String) payload.get("username");
-            String password = (String) payload.get("password");
-            String tenantId = (String) payload.get("tenantId");
-            
-            @SuppressWarnings("unchecked") // Cast is safe if roles are consistently passed as Strings
-            Set<UserRole> roles = ((List<String>) payload.get("roles")).stream()
-                    .map(UserRole::valueOf)
-                    .collect(Collectors.toSet());
-
-            User newUser = userService.createUser(tenantId, getActingUserId(), username, password, roles);
-            return new ResponseEntity<>(newUser, HttpStatus.CREATED);
-        } catch (IllegalArgumentException e) {
-            return new ResponseEntity<>(null, HttpStatus.BAD_REQUEST);
-        } catch (Exception e) {
-            return new ResponseEntity<>(null, HttpStatus.INTERNAL_SERVER_ERROR);
-        }
-    }
-
-    @PostMapping("/authenticate")
-    public ResponseEntity<String> authenticateUser(@RequestBody Map<String, String> credentials) {
-        String username = credentials.get("username");
-        String password = credentials.get("password");
-
-        if (username == null || password == null) {
-            return new ResponseEntity<>("Username and password are required", HttpStatus.BAD_REQUEST);
-        }
-
-        if (userService.authenticateUser(username, password)) {
-            // In a real application, generate and return a JWT token here
-            // For now, returning a placeholder string
-            return ResponseEntity.ok("Authentication successful! JWT Token Placeholder");
-        } else {
-            return new ResponseEntity<>("Invalid credentials", HttpStatus.UNAUTHORIZED);
+            return userService.getUserByUsername(securityContext.getCurrentUsername())
+                    .map(user -> ResponseEntity.ok((Object) UserDto.from(user)))
+                    .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
         }
     }
 
     @GetMapping("/tenants/{tenantId}")
-    public ResponseEntity<List<User>> getAllUsers(@PathVariable String tenantId) {
-        List<User> users = userService.getAllUsers(tenantId);
-        return ResponseEntity.ok(users);
+    @Operation(summary = "List users", description = "Every account in the tenant; administrators only")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> getAllUsers(@PathVariable String tenantId) {
+        try {
+            validateTenantAccess(tenantId);
+            List<UserDto> users = userService.getAllUsers(tenantId).stream()
+                    .map(UserDto::from)
+                    .toList();
+            return ResponseEntity.ok(users);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
+        }
     }
 
     @GetMapping("/tenants/{tenantId}/{id}")
-    public ResponseEntity<User> getUserById(
-            @PathVariable String tenantId,
-            @PathVariable String id) {
-        return userService.getUserById(tenantId, id)
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> new ResponseEntity<>(HttpStatus.NOT_FOUND));
+    @Operation(summary = "Get user", description = "One account in the tenant; administrators only")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> getUserById(@PathVariable String tenantId, @PathVariable String id) {
+        try {
+            validateTenantAccess(tenantId);
+            return userService.getUserById(tenantId, id)
+                    .map(user -> ResponseEntity.ok((Object) UserDto.from(user)))
+                    .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
+        }
     }
 
     @PutMapping("/tenants/{tenantId}/{id}")
-    public ResponseEntity<User> updateUser(
+    @Operation(summary = "Update a user's role or status", description = "Administrators only")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> updateUser(
             @PathVariable String tenantId,
             @PathVariable String id,
-            @RequestBody Map<String, Object> payload) {
+            @RequestBody UpdateUserRequest request) {
         try {
-            @SuppressWarnings("unchecked") // Cast is safe if roles are consistently passed as Strings
-            Set<UserRole> newRoles = ((List<String>) payload.get("roles")).stream()
-                    .map(UserRole::valueOf)
-                    .collect(Collectors.toSet());
-            Boolean isActive = (Boolean) payload.get("isActive");
-
-            User updatedUser = userService.updateUser(tenantId, getActingUserId(), id, newRoles, isActive);
-            return ResponseEntity.ok(updatedUser);
+            validateTenantAccess(tenantId);
+            return ResponseEntity.ok(UserDto.from(userService.updateUser(
+                    tenantId,
+                    securityContext.getCurrentUserId(),
+                    id,
+                    request.role(),
+                    request.status())));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (RuntimeException e) {
-            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-        } catch (Exception e) {
-            return new ResponseEntity<>(null, HttpStatus.BAD_REQUEST);
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
         }
     }
 
     @DeleteMapping("/tenants/{tenantId}/{id}")
-    public ResponseEntity<Void> deleteUser(
-            @PathVariable String tenantId,
-            @PathVariable String id) {
+    @Operation(summary = "Delete user", description = "Administrators only")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> deleteUser(@PathVariable String tenantId, @PathVariable String id) {
         try {
-            userService.deleteUser(tenantId, getActingUserId(), id);
-            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+            validateTenantAccess(tenantId);
+            userService.deleteUser(tenantId, securityContext.getCurrentUserId(), id);
+            return ResponseEntity.noContent().build();
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (RuntimeException e) {
-            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
         }
+    }
+
+    /**
+     * Only a role and a status, both optional. The old endpoint took a
+     * {@code Map<String, Object>} and cast blindly, so a malformed body became
+     * a ClassCastException and a 500.
+     */
+    public record UpdateUserRequest(UserRole role, UserStatus status) {
     }
 }

@@ -2,6 +2,7 @@ package in.shvms.famt_be.config;
 
 import in.shvms.famt_be.entity.User;
 import in.shvms.famt_be.entity.UserRole;
+import in.shvms.famt_be.entity.UserStatus;
 import in.shvms.famt_be.service.CustomUserDetailsService.CustomUserDetails;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,8 +33,8 @@ class JwtUtilTest {
     private CustomUserDetails userDetails() {
         User user = new User(
                 "user-123", "tenant-abc", "member@example.com", "$2a$10$hash",
-                Set.of(UserRole.STANDARD_USER),
-                true, true, false, null, null, null, null, 0, null);
+                UserRole.MEMBER, UserStatus.ACTIVE,
+                null, null, null);
         return new CustomUserDetails(user);
     }
 

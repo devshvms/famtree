@@ -105,18 +105,26 @@ values go in `.env` (git-ignored) or the environment.
 
 Worth knowing before you build on top — see the review notes for detail.
 
-- `UserController` has no authorization checks and returns password hashes.
-- `POST /api/auth/register-admin` is public and does not check whether a tenant
-  already has an admin.
-- ~~The activation endpoints are not in the `permitAll` list.~~ Fixed: all four
-  are now public, guarded by `AuthEndpointAccessIT`. They are gated by one-time
-  secrets (emailed PIN, then OTP, then the `emailVerified` flag) rather than by
-  a token, because an activating user does not have one yet. Note that
-  `set-password` trusts `emailVerified` alone, so between OTP verification and
-  password choice, anyone who knows the email address can set the password.
-  Closing that needs a short-lived token issued by `verify-otp`.
+- ~~`UserController` has no authorization checks and returns password hashes.~~
+  Fixed: admin-only `@PreAuthorize`, a tenant check on every method, and a
+  `UserDto` with no password field. `POST /users/register` (which took its role
+  set from the request body) and `POST /users/authenticate` (which returned a
+  placeholder string) are deleted. Pinned by `UserAuthorizationIT`.
+- ~~`POST /api/auth/register-admin` does not check whether a tenant already has
+  an admin.~~ Fixed: it refuses, so a tenant cannot be taken over.
+- ~~The activation endpoints are not in the `permitAll` list.~~ Fixed, and
+  `set-password` now requires the single-use token that `verify-otp` issues.
+- ~~`GlobalControllerAdvise` turns `AccessDeniedException` into a 500.~~ Fixed:
+  security exceptions map to 401/403, and Spring MVC's own exceptions go back to
+  Spring, so an unrouted URL is a 404 rather than a 500.
+- ~~Account lockout is implemented but unreachable from the real login path.~~
+  Removed rather than left looking like a protection that exists: it counted
+  into fields nothing read, and `isAccountNonLocked()` returned a constant true.
 - Bean validation annotations are inert (no Hibernate Validator on the classpath).
-- No CORS configuration, so browser clients are blocked.
+- No CORS configuration, so browser clients are blocked. `famtree-fe` will not
+  be able to call this API until that is added.
 - `LocationService.updateLocation` regenerates the ID by delete-and-recreate,
   which drops every relationship pointing at the node.
-- Account lockout is implemented but unreachable from the real login path.
+- `TenantService.createTenant` sets only a name, leaving `limits`, `settings`
+  and `status` null, so `canAddPerson()` will NPE.
+- Full-tenant scans in `getChildren()`, `getSiblings()` and `toPersonDetailDto()`.

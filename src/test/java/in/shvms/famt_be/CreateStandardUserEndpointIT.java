@@ -3,6 +3,7 @@ package in.shvms.famt_be;
 import in.shvms.famt_be.config.JwtUtil;
 import in.shvms.famt_be.entity.User;
 import in.shvms.famt_be.entity.UserRole;
+import in.shvms.famt_be.entity.UserStatus;
 import in.shvms.famt_be.repositories.mongo.UserRepository;
 import in.shvms.famt_be.service.CustomUserDetailsService;
 import in.shvms.famt_be.service.EmailService;
@@ -64,10 +65,8 @@ class CreateStandardUserEndpointIT extends AbstractIntegrationTest {
         admin.setTenantId(TENANT);
         admin.setUsername(ADMIN);
         admin.setPassword(passwordEncoder.encode("AdminPass123!"));
-        admin.setRoles(Set.of(UserRole.TENANT_ADMIN));
-        admin.setActive(true);
-        admin.setEmailVerified(true);
-        admin.setFirstTimeLogin(false);
+        admin.setRole(UserRole.ADMIN);
+        admin.setStatus(UserStatus.ACTIVE);
         userRepo.save(admin);
 
         adminToken = jwtUtil.generateToken(userDetailsService.loadUserByUsername(ADMIN));
@@ -107,8 +106,8 @@ class CreateStandardUserEndpointIT extends AbstractIntegrationTest {
                 .andReturn();
 
         User created = userRepo.findByUsername("pending@example.com").orElseThrow();
-        assertThat(created.isFirstTimeLogin()).isTrue();
-        assertThat(created.isEmailVerified()).isFalse();
+        assertThat(created.getStatus()).isEqualTo(UserStatus.PENDING_PIN);
+        assertThat(created.getRole()).isEqualTo(UserRole.MEMBER);
         assertThat(created.getPassword())
                 .as("the stored password is the hashed PIN, never the PIN itself")
                 .startsWith("$2a$");

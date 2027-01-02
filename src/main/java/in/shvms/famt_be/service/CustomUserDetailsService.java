@@ -11,7 +11,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.util.Collection;
-import java.util.stream.Collectors;
+import java.util.List;
 
 /**
  * Custom UserDetailsService implementation for Spring Security
@@ -28,8 +28,10 @@ public class CustomUserDetailsService implements UserDetailsService {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
 
-        if (!user.isActive()) {
-            throw new UsernameNotFoundException("User account is disabled: " + username);
+        // Only a fully activated account may authenticate with a password. One
+        // still on its invitation PIN goes through /api/auth/first-login.
+        if (!user.getStatus().canLogIn()) {
+            throw new UsernameNotFoundException("User account is not active: " + username);
         }
 
         return new CustomUserDetails(user);
@@ -47,9 +49,7 @@ public class CustomUserDetailsService implements UserDetailsService {
 
         @Override
         public Collection<? extends GrantedAuthority> getAuthorities() {
-            return user.getRoles().stream()
-                    .map(role -> new SimpleGrantedAuthority("ROLE_" + role.name()))
-                    .collect(Collectors.toList());
+            return List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()));
         }
 
         @Override
@@ -79,7 +79,7 @@ public class CustomUserDetailsService implements UserDetailsService {
 
         @Override
         public boolean isEnabled() {
-            return user.isActive();
+            return user.getStatus().canLogIn();
         }
 
         // Additional methods to access User properties
