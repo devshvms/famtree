@@ -49,8 +49,18 @@ jobs:
       - name: No errors in the logs
         run: |
           docker stats --no-stream famtree
-          docker images famtree
-          ! docker logs famtree 2>&1 | grep -E '\bERROR\b|\bFATAL\b|Exception'
+          # By level, not by word: harmless warnings mention "ERROR" in their text
+          errors='^[0-9-]+[T ][0-9:.+Z]+ +(ERROR|FATAL) |^\[famtree\] ERROR|^\s+at [a-z].+\(|^Caused by'
+          ! docker logs famtree 2>&1 | grep -E "$errors"
+          ! docker exec famtree sh -c 'cat /data/neo4j/logs/*.log' | grep -E ' ERROR '
+          ! docker exec famtree cat /data/mongo/mongod.log | grep -E '"s":"[EF]"'
+
+      - name: A dead part takes the container down
+        run: |
+          docker exec famtree sh -c 'kill -9 $(cat /data/mongo/mongod.lock)'
+          timeout 90 docker wait famtree | tee code
+          test "$(cat code)" = 1
+          docker logs famtree 2>&1 | grep 'mongo stopped unexpectedly'
 
       - name: Container log
         if: always()
