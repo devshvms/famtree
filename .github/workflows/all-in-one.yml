@@ -1,0 +1,60 @@
+name: All-in-one container
+
+on:
+  pull_request:
+    paths: ['src/**', 'pom.xml', 'docker/**', '.github/workflows/all-in-one.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    name: Build, run and click through
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/all-in-one/Dockerfile
+          tags: famtree
+          load: true
+          cache-from: type=gha,scope=all-in-one
+          cache-to: type=gha,mode=max,scope=all-in-one
+
+      - name: Start from an empty volume
+        run: |
+          docker run -d --name famtree -p 8080:8080 -p 8025:8025 -v famtree-data:/data famtree
+          timeout 240 bash -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" famtree)" = healthy ]; do
+            [ "$(docker inspect -f "{{.State.Running}}" famtree)" = true ] || exit 1; sleep 3; done'
+
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q playwright && playwright install --with-deps chromium
+      - name: Click through the app
+        run: SHOTS=shots python docker/all-in-one/e2e.py
+
+      - name: Restart and check the data survived
+        run: |
+          docker stop -t 90 famtree
+          echo "exit code: $(docker inspect -f '{{.State.ExitCode}}' famtree)"
+          test "$(docker inspect -f '{{.State.ExitCode}}' famtree)" = 0
+          docker start famtree
+          timeout 240 bash -c 'until curl -fsS http://localhost:8080/healthz; do sleep 3; done'
+          SHOTS=shots python docker/all-in-one/e2e.py --after-restart
+
+      - name: No errors in the logs
+        run: |
+          docker stats --no-stream famtree
+          docker images famtree
+          ! docker logs famtree 2>&1 | grep -E '\bERROR\b|\bFATAL\b|Exception'
+
+      - name: Container log
+        if: always()
+        run: docker logs famtree 2>&1 | tail -300
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: shots, if-no-files-found: ignore }
