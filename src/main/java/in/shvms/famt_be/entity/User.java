@@ -51,4 +51,6 @@ public class User {
     private int failedLoginAttempts = 0;
     
     private LocalDateTime accountLockedUntil;
+
+    private String displayName; // Shown in the UI; the username is an email
 }

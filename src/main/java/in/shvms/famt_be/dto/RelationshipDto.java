@@ -1,6 +1,7 @@
 package in.shvms.famt_be.dto;
 
 import in.shvms.famt_be.entity.ParentChildType;
+import in.shvms.famt_be.entity.RelativeType;
 import in.shvms.famt_be.entity.SpousalStatus;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -13,6 +14,31 @@ import java.util.UUID;
  * DTOs for relationship creation and updates
  */
 public class RelationshipDto {
+
+    /**
+     * Create a person and link them to an existing one in a single call
+     */
+    public record AddRelativeRequest(
+            RelativeType relation,
+            PersonDto person,
+            UUID otherParentId,              // CHILD only: the second parent
+            ParentChildType parentChildType, // PARENT and CHILD; BIOLOGICAL if null
+            SpousalStatus spousalStatus,     // SPOUSE only; MARRIED if null
+            LocalDate startDate              // SPOUSE only
+    ) {
+        public void validate() {
+            if (relation == null) {
+                throw new IllegalArgumentException("Relation is required");
+            }
+            if (person == null) {
+                throw new IllegalArgumentException("Person details are required");
+            }
+            if (otherParentId != null && relation != RelativeType.CHILD) {
+                throw new IllegalArgumentException("A second parent can only be given for a child");
+            }
+            person.validate();
+        }
+    }
     
     /**
      * DTO for Parent-Child Relationship

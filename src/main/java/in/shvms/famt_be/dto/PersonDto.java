@@ -36,8 +36,15 @@ public record PersonDto(
         
         // Event IDs
         UUID birthEventId,
-        UUID deathEventId
+        UUID deathEventId,
+
+        // Known to have died, even when the date is unknown
+        Boolean deceased,
+
+        String biography
 ) {
+    public static final int MAX_BIOGRAPHY_LENGTH = 5000;
+
     /**
      * Validation method
      */
@@ -64,6 +71,15 @@ public record PersonDto(
         if (dateOfDeath != null && dateOfDeath.isAfter(LocalDate.now())) {
             throw new IllegalArgumentException("Date of death cannot be in the future");
         }
+
+        if (dateOfDeath != null && Boolean.FALSE.equals(deceased)) {
+            throw new IllegalArgumentException("A living person cannot have a date of death");
+        }
+
+        if (biography != null && biography.length() > MAX_BIOGRAPHY_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Biography cannot be longer than " + MAX_BIOGRAPHY_LENGTH + " characters");
+        }
     }
     
     /**
@@ -73,10 +89,11 @@ public record PersonDto(
                                        String maidenName, String petName, Gender gender,
                                        LocalDate dateOfBirth, LocalDate dateOfDeath,
                                        UUID lineageId, String currentResidenceId,
-                                       UUID birthEventId, UUID deathEventId) {
+                                       UUID birthEventId, UUID deathEventId,
+                                       Boolean deceased, String biography) {
         return new PersonDto(id, firstName, lastName, maidenName, petName, gender,
                            dateOfBirth, dateOfDeath, lineageId, currentResidenceId,
-                           birthEventId, deathEventId);
+                           birthEventId, deathEventId, deceased, biography);
     }
     
     /**
@@ -86,9 +103,10 @@ public record PersonDto(
                                       String maidenName, String petName, Gender gender,
                                       LocalDate dateOfBirth, LocalDate dateOfDeath,
                                       UUID lineageId, String currentResidenceId,
-                                      UUID birthEventId, UUID deathEventId) {
+                                      UUID birthEventId, UUID deathEventId,
+                                       Boolean deceased, String biography) {
         return new PersonDto(null, firstName, lastName, maidenName, petName, gender,
                            dateOfBirth, dateOfDeath, lineageId, currentResidenceId,
-                           birthEventId, deathEventId);
+                           birthEventId, deathEventId, deceased, biography);
     }
 }

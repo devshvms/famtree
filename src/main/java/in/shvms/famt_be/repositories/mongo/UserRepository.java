@@ -13,4 +13,6 @@ public interface UserRepository extends MongoRepository<User, String> {
     Optional<User> findByTenantIdAndId(String tenantId, String id);
 
     List<User> findAllByTenantId(String tenantId);
+
+    long countByTenantId(String tenantId);
 }

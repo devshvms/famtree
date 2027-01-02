@@ -33,7 +33,7 @@ class JwtUtilTest {
         User user = new User(
                 "user-123", "tenant-abc", "member@example.com", "$2a$10$hash",
                 Set.of(UserRole.STANDARD_USER),
-                true, true, false, null, null, null, null, 0, null);
+                true, true, false, null, null, null, null, 0, null, null);
         return new CustomUserDetails(user);
     }
 

@@ -23,6 +23,8 @@ import java.util.stream.Collectors;
 @Slf4j
 public class PersonService {
 
+    private static final int MAX_BIOLOGICAL_PARENTS = 2;
+
     private final PersonRepository personRepo;
     private final LineageRepository lineageRepo;
     private final LocationRepository locationRepo;
@@ -57,7 +59,7 @@ public class PersonService {
     public Person createPerson(String tenantId, String userId, Person person) {
         log.info("Creating person in tenant: {}", tenantId);
         
-        // Set tenant ID
+        person.setId(null); // Never trust a client-supplied ID: save() would overwrite that record, in any tenant
         person.setTenantId(tenantId);
         
         // Initialize collections to prevent null pointer exceptions
@@ -135,13 +137,17 @@ public class PersonService {
             person.setGender(updatedPerson.getGender());
             person.setDateOfBirth(updatedPerson.getDateOfBirth());
             person.setDateOfDeath(updatedPerson.getDateOfDeath());
+            person.setDeceased(updatedPerson.getDeceased());
+            person.setBiography(updatedPerson.getBiography());
             
-            // Update lineage if changed
+            // PUT replaces the record, so a missing reference clears it
             if (updatedPerson.getLineage() != null && updatedPerson.getLineage().getId() != null) {
                 Lineage lineage = lineageRepo.findByTenantIdAndId(tenantId, updatedPerson.getLineage().getId())
                         .orElseThrow(() -> new IllegalArgumentException(
                                 "Lineage not found: " + updatedPerson.getLineage().getId()));
                 person.setLineage(lineage);
+            } else {
+                person.setLineage(null);
             }
             
             // Update current residence if changed
@@ -151,6 +157,8 @@ public class PersonService {
                         .orElseThrow(() -> new IllegalArgumentException(
                                 "Location not found: " + updatedPerson.getCurrentResidence().getId()));
                 person.setCurrentResidence(location);
+            } else {
+                person.setCurrentResidence(null);
             }
             
             // Validate dates
@@ -197,6 +205,52 @@ public class PersonService {
         log.info("Person deleted successfully: {}", id);
     }
 
+    // ========== ADDING A RELATIVE ==========
+
+    /**
+     * Creates a person and links them to an existing one in a single
+     * transaction, so a rejected relationship never leaves a stray person behind.
+     */
+    @Transactional
+    public Person addRelative(String tenantId, String userId, UUID anchorId, RelativeType relation,
+                              Person relative, UUID otherParentId, ParentChildType parentChildType,
+                              SpousalStatus spousalStatus, LocalDate startDate) {
+        Person anchor = personRepo.findByTenantIdAndId(tenantId, anchorId)
+                .orElseThrow(() -> new RuntimeException("Person not found: " + anchorId));
+        ParentChildType linkType = parentChildType != null ? parentChildType : ParentChildType.BIOLOGICAL;
+
+        // Read before the new person exists; siblings share the anchor's parents
+        Map<UUID, ParentChildType> anchorParents = new LinkedHashMap<>();
+        if (anchor.getChildrenRelations() != null) {
+            anchor.getChildrenRelations().forEach(r ->
+                    anchorParents.put(r.getParent().getId(), r.getRelationshipType()));
+        }
+        if (relation == RelativeType.SIBLING && anchorParents.isEmpty()) {
+            throw new IllegalArgumentException("Add a parent first, so the sibling can be linked to them");
+        }
+
+        UUID relativeId = createPerson(tenantId, userId, relative).getId();
+        switch (relation) {
+            case PARENT -> addParentChildRelation(
+                    tenantId, userId, relativeId, anchorId, linkType, null, 1.0);
+            case CHILD -> {
+                addParentChildRelation(tenantId, userId, anchorId, relativeId, linkType, null, 1.0);
+                if (otherParentId != null) {
+                    addParentChildRelation(tenantId, userId, otherParentId, relativeId, linkType, null, 1.0);
+                }
+            }
+            case SIBLING -> anchorParents.forEach((parentId, type) ->
+                    addParentChildRelation(tenantId, userId, parentId, relativeId, type, null, 1.0));
+            case SPOUSE -> addSpousalRelation(
+                    tenantId, userId, anchorId, relativeId,
+                    spousalStatus != null ? spousalStatus : SpousalStatus.MARRIED,
+                    startDate, null, "Marriage");
+        }
+
+        return personRepo.findByTenantIdAndId(tenantId, relativeId)
+                .orElseThrow(() -> new IllegalStateException("Person was not saved"));
+    }
+
     // ========== PARENT-CHILD RELATIONSHIP MANAGEMENT ==========
 
     @Transactional
@@ -223,6 +277,23 @@ public class PersonService {
             }
         } else {
             child.setChildrenRelations(new HashSet<>());
+        }
+
+        // Dates are often unknown, so "parent born before child" cannot catch a
+        // loop on its own. The graph can.
+        if (personRepo.isAncestorOf(tenantId, childId.toString(), parentId.toString())) {
+            throw new IllegalArgumentException(
+                    "This would make a person their own ancestor");
+        }
+
+        if (type == ParentChildType.BIOLOGICAL) {
+            long biologicalParents = child.getChildrenRelations().stream()
+                    .filter(r -> r.getRelationshipType() == ParentChildType.BIOLOGICAL)
+                    .count();
+            if (biologicalParents >= MAX_BIOLOGICAL_PARENTS) {
+                throw new IllegalArgumentException(
+                        "This person already has two biological parents");
+            }
         }
         
         // Create the relation
@@ -435,11 +506,6 @@ public class PersonService {
                 .findFirst()
                 .orElseThrow(() -> new RuntimeException("Spousal relationship not found"));
         
-        SpousalRelation relation2 = person2.getSpouseRelations().stream()
-                .filter(r -> r.getSpouse().getId().equals(person1Id))
-                .findFirst()
-                .orElseThrow(() -> new RuntimeException("Spousal relationship not found"));
-        
         // Capture old values
         Map<String, Object> oldValues = Map.of(
                 "status", relation1.getStatus().name(),
@@ -453,19 +519,12 @@ public class PersonService {
         // Validate dates
         validateSpousalRelation(person1, person2, newStartDate, newEndDate);
         
-        // Update both relations
-        relation1.setStatus(newStatus);
-        relation1.setStartDate(newStartDate);
-        relation1.setEndDate(newEndDate);
-        relation1.setPartnershipType(newPartnershipType);
-        
-        relation2.setStatus(newStatus);
-        relation2.setStartDate(newStartDate);
-        relation2.setEndDate(newEndDate);
-        relation2.setPartnershipType(newPartnershipType);
-        
-        personRepo.save(person1);
-        Person savedPerson2 = personRepo.save(person2);
+        // One query for both directions. Saving the two entities in turn does not
+        // work: each holds its own stale copy of the other, so the second save
+        // writes the old status back.
+        personRepo.updateSpousalRelation(tenantId, person1Id.toString(), person2Id.toString(),
+                newStatus.name(), newStartDate, newEndDate, newPartnershipType);
+        Person savedPerson2 = personRepo.findByTenantIdAndId(tenantId, person2Id).orElse(person2);
         
         Map<String, Object> newValues = Map.of(
                 "status", newStatus.name(),
@@ -672,6 +731,7 @@ public class PersonService {
                 .map(LocalDate::toString).orElse("N/A"));
         snapshot.put("dateOfDeath", Optional.ofNullable(person.getDateOfDeath())
                 .map(LocalDate::toString).orElse("N/A"));
+        snapshot.put("deceased", Boolean.TRUE.equals(person.getDeceased()));
         snapshot.put("lineageId", Optional.ofNullable(person.getLineage())
                 .map(l -> l.getId().toString()).orElse("none"));
         snapshot.put("currentResidenceId", Optional.ofNullable(person.getCurrentResidence())

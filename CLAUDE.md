@@ -47,14 +47,22 @@ variable alone; controllers call `validateTenantAccess`).
   classpath but Hibernate Validator is not, so `@NotNull`/`@Past`/`@Min` do
   nothing. Only the hand-written `dto.validate()` methods run. Add
   `spring-boot-starter-validation` if you want the annotations to bite.
-- **Two generations of code coexist.** `UserController` is pre-security-rewrite:
-  no `@PreAuthorize`, no tenant check, `getActingUserId()` returns `"system"`.
-  `PersonController`/`EventController`/`LineageController` are the current
-  pattern. Follow the latter; don't copy the former.
+- **Draw the tree from `GET /tenants/{tid}/family-graph`.** It returns flat nodes
+  and edges through `Neo4jClient`. Loading `Person` entities for the same job
+  follows every relationship of every relative.
+- **`POST /people/{id}/relatives` creates and links in one transaction.** Prefer
+  it to creating a person and then a relationship, which can leave a stray
+  person behind when the link is rejected.
+- **Never return `User` from a controller.** It holds the password hash; map it
+  with `UserDto.from`.
+- **New controllers check access with `@PreAuthorize("@tenantGuard.isMember(#p0)")`**
+  or `isAdmin`. Older ones call `validateTenantAccess`; both are fine.
+- **Never put an entity in an audit log's `details`.** The family graph is
+  cyclic and MongoDB would follow it. Log plain values.
 
 ## API collection
 
-`api/bruno/` is a Bruno collection covering all 56 endpoints, organised by
+`api/bruno/` is a Bruno collection covering the endpoints, organised by
 resource, with the nine-step authentication journey numbered in order. Open the
 folder in Bruno and copy `environments/local.example.bru` to `local.bru` (which
 is git-ignored) to fill in real credentials. It is the closest thing to an

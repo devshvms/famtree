@@ -10,7 +10,6 @@ import in.shvms.famt_be.dto.requests.ResendOTPRequest;
 import in.shvms.famt_be.dto.requests.SetPasswordRequest;
 import in.shvms.famt_be.entity.Tenant;
 import in.shvms.famt_be.entity.User;
-import in.shvms.famt_be.entity.UserRole;
 import in.shvms.famt_be.service.CustomUserDetailsService.CustomUserDetails;
 import in.shvms.famt_be.service.TenantService;
 import in.shvms.famt_be.service.UserService;
@@ -23,6 +22,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -30,7 +30,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -68,15 +67,23 @@ public class AuthController {
                 CustomUserDetails customUserDetails = (CustomUserDetails) userDetails;
                 response.put("tenantId", customUserDetails.getTenantId());
                 response.put("userId", customUserDetails.getUserId());
-                response.put("roles", customUserDetails.getAuthorities());
+                response.put("roles", customUserDetails.getAuthorities().stream()
+                        .map(authority -> authority.getAuthority())
+                        .toList());
             }
+
+            userService.recordSuccessfulLogin(userDetails.getUsername());
 
             return ResponseEntity.ok(response);
 
+        } catch (LockedException e) {
+            return ResponseEntity.status(HttpStatus.LOCKED)
+                    .body(Map.of("error", "Too many failed attempts. Please try again in 30 minutes."));
         } catch (DisabledException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "User account is disabled or not activated"));
         } catch (BadCredentialsException e) {
+            userService.recordFailedLogin(authRequest.getUsername());
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "Invalid username or password"));
         } catch (Exception e) {
@@ -128,6 +135,9 @@ public class AuthController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(Map.of("error", e.getMessage()));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", e.getMessage()));
         } catch (IllegalStateException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(Map.of("error", e.getMessage()));
@@ -167,7 +177,8 @@ public class AuthController {
         try {
             Map<String, Object> response = userService.setNewPassword(
                     request.getEmail(), 
-                    request.getNewPassword()
+                    request.getNewPassword(),
+                    request.getSetupToken()
             );
             return ResponseEntity.ok(response);
         } catch (IllegalArgumentException e) {
@@ -222,17 +233,15 @@ public class AuthController {
                         .body(Map.of("error", "Tenant ID is required"));
             }
 
-            User adminUser = userService.createUser(
-                    request.getTenantId(),
-                    "system",
-                    request.getUsername(),
-                    request.getPassword(),
-                    Set.of(UserRole.TENANT_ADMIN)
-            );
+            User adminUser = userService.registerFirstAdmin(
+                    request.getTenantId(), request.getUsername().trim(), request.getPassword());
 
             adminUser.setPassword("******");
             
             return ResponseEntity.status(HttpStatus.CREATED).body(adminUser);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", e.getMessage()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", e.getMessage()));

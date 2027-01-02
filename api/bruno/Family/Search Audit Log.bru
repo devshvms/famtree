@@ -1,0 +1,15 @@
+meta {
+  name: Search Audit Log
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/audit-logs?entityType=Person&page=0&size=20
+  body: none
+  auth: inherit
+}
+
+settings {
+  encodeUrl: true
+}

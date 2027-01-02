@@ -9,4 +9,5 @@ import lombok.Data;
 public class SetPasswordRequest {
     private String email;
     private String newPassword;
+    private String setupToken; // From the verify-otp response
 }

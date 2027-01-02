@@ -1,0 +1,28 @@
+meta {
+  name: Update Spousal Relationship
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}/people/relationships/spousal
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "person1Id": "{{person_id}}",
+    "person2Id": "{{spouse_id}}",
+    "status": "DIVORCED",
+    "endDate": "2020-01-15"
+  }
+}
+
+settings {
+  encodeUrl: true
+}

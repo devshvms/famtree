@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.HashMap;
 import java.util.HashSet; // Needed for event.getParticipants() if it's null initially
 
 @Service
@@ -42,14 +43,29 @@ public class EventService {
         auditLogRepository.save(auditLog);
     }
 
+    /**
+     * Plain values only. Logging the entity itself would make MongoDB walk the
+     * participants, their spouses and back again - the family graph is cyclic.
+     */
+    private Map<String, Object> snapshot(Event event) {
+        Map<String, Object> values = new HashMap<>();
+        values.put("eventType", event.getEventType());
+        values.put("eventDate", event.getEventDate() != null ? event.getEventDate().toString() : null);
+        values.put("description", event.getDescription());
+        values.put("locationId", event.getLocation() != null ? event.getLocation().getId() : null);
+        values.put("participantCount", event.getParticipants() != null ? event.getParticipants().size() : 0);
+        return values;
+    }
+
     public Event createEvent(String tenantId, String userId, Event event) {
+        event.setId(null); // Never trust a client-supplied ID: save() would overwrite that record, in any tenant
         event.setTenantId(tenantId);
         // Initialize participants if null to prevent NullPointerException
         if (event.getParticipants() == null) {
             event.setParticipants(new HashSet<>());
         }
         Event savedEvent = eventRepository.save(event);
-        logAudit(tenantId, userId, "CREATE", "Event", savedEvent.getId().toString(), Map.of("newEvent", savedEvent));
+        logAudit(tenantId, userId, "CREATE", "Event", savedEvent.getId().toString(), snapshot(savedEvent));
         return savedEvent;
     }
 
@@ -63,13 +79,8 @@ public class EventService {
 
     public Event updateEvent(String tenantId, String userId, UUID id, Event updatedEvent) {
         return eventRepository.findByTenantIdAndId(tenantId, id).map(event -> {
-            Map<String, Object> oldEventDetails = Map.of(
-                    "oldEventType", event.getEventType(),
-                    "oldEventDate", event.getEventDate(),
-                    "oldDescription", event.getDescription(),
-                    "oldLocationId", event.getLocation() != null ? event.getLocation().getId() : null
-            );
-            
+            Map<String, Object> oldValues = snapshot(event);
+
             event.setEventType(updatedEvent.getEventType());
             event.setEventDate(updatedEvent.getEventDate());
             event.setDescription(updatedEvent.getDescription());
@@ -83,16 +94,13 @@ public class EventService {
                 event.setLocation(null); // Or throw error if location is mandatory
             }
 
+            if (updatedEvent.getParticipants() != null) {
+                event.setParticipants(updatedEvent.getParticipants());
+            }
+
             Event savedEvent = eventRepository.save(event);
-            logAudit(tenantId, userId, "UPDATE", "Event", savedEvent.getId().toString(), Map.of(
-                    "oldValues", oldEventDetails,
-                    "newValues", Map.of(
-                            "eventType", savedEvent.getEventType(),
-                            "eventDate", savedEvent.getEventDate(),
-                            "description", savedEvent.getDescription(),
-                            "locationId", savedEvent.getLocation() != null ? savedEvent.getLocation().getId() : null
-                    )
-            ));
+            logAudit(tenantId, userId, "UPDATE", "Event", savedEvent.getId().toString(),
+                    Map.of("oldValues", oldValues, "newValues", snapshot(savedEvent)));
             return savedEvent;
         }).orElseThrow(() -> new RuntimeException("Event not found for tenant " + tenantId + " and ID " + id));
     }
@@ -101,7 +109,7 @@ public class EventService {
         Event eventToDelete = eventRepository.findByTenantIdAndId(tenantId, id)
                 .orElseThrow(() -> new RuntimeException("Event not found for tenant " + tenantId + " and ID " + id));
         eventRepository.delete(eventToDelete);
-        logAudit(tenantId, userId, "DELETE", "Event", id.toString(), Map.of("deletedEvent", eventToDelete));
+        logAudit(tenantId, userId, "DELETE", "Event", id.toString(), snapshot(eventToDelete));
     }
 
     public List<Event> getEventsByType(String tenantId, String eventType) {
@@ -119,7 +127,7 @@ public class EventService {
         }
         event.getParticipants().add(person);
         Event savedEvent = eventRepository.save(event);
-        logAudit(tenantId, userId, "ADD_PARTICIPANT", "Event", eventId.toString(), Map.of("personIdAdded", personId));
+        logAudit(tenantId, userId, "ADD_PARTICIPANT", "Event", eventId.toString(), Map.of("personIdAdded", personId.toString()));
         return savedEvent;
     }
 
@@ -130,10 +138,10 @@ public class EventService {
                 .orElseThrow(() -> new RuntimeException("Person not found for tenant " + tenantId + " and ID " + personId));
 
         if (event.getParticipants() != null) {
-            event.getParticipants().remove(person);
+            event.getParticipants().removeIf(p -> p.getId().equals(personId));
         }
         Event savedEvent = eventRepository.save(event);
-        logAudit(tenantId, userId, "REMOVE_PARTICIPANT", "Event", eventId.toString(), Map.of("personIdRemoved", personId));
+        logAudit(tenantId, userId, "REMOVE_PARTICIPANT", "Event", eventId.toString(), Map.of("personIdRemoved", personId.toString()));
         return savedEvent;
     }
 }

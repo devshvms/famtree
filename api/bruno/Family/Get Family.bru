@@ -1,0 +1,15 @@
+meta {
+  name: Get Family
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/api/v1/tenants/{{tenant_id}}
+  body: none
+  auth: inherit
+}
+
+settings {
+  encodeUrl: true
+}

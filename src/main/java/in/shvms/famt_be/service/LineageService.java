@@ -37,9 +37,10 @@ public class LineageService {
     }
 
     public Lineage createLineage(String tenantId, String userId, Lineage lineage) {
+        lineage.setId(null); // Never trust a client-supplied ID: save() would overwrite that record, in any tenant
         lineage.setTenantId(tenantId);
         Lineage savedLineage = lineageRepo.save(lineage);
-        logAudit(tenantId, userId, "CREATE", "Lineage", savedLineage.getId().toString(), Map.of("newLineage", savedLineage));
+        logAudit(tenantId, userId, "CREATE", "Lineage", savedLineage.getId().toString(), Map.of("name", savedLineage.getName()));
         return savedLineage;
     }
 
@@ -66,6 +67,6 @@ public class LineageService {
         Lineage lineageToDelete = lineageRepo.findByTenantIdAndId(tenantId, id)
                 .orElseThrow(() -> new RuntimeException("Lineage not found"));
         lineageRepo.delete(lineageToDelete);
-        logAudit(tenantId, userId, "DELETE", "Lineage", id.toString(), Map.of("deletedLineage", lineageToDelete));
+        logAudit(tenantId, userId, "DELETE", "Lineage", id.toString(), Map.of("name", lineageToDelete.getName()));
     }
 }

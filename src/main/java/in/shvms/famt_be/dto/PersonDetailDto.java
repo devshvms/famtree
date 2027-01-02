@@ -19,6 +19,8 @@ public record PersonDetailDto(
         Gender gender,
         LocalDate dateOfBirth,
         LocalDate dateOfDeath,
+        Boolean deceased,
+        String biography,
         
         // Lineage information
         LineageInfo lineage,
