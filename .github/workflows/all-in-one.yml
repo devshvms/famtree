@@ -51,9 +51,13 @@ jobs:
           docker stats --no-stream famtree
           # By level, not by word: harmless warnings mention "ERROR" in their text
           errors='^[0-9-]+[T ][0-9:.+Z]+ +(ERROR|FATAL) |^\[famtree\] ERROR|^\s+at [a-z].+\(|^Caused by'
-          ! docker logs famtree 2>&1 | grep -E "$errors"
-          ! docker exec famtree sh -c 'cat /data/neo4j/logs/*.log' | grep -E ' ERROR '
-          ! docker exec famtree cat /data/mongo/mongod.log | grep -E '"s":"[EF]"'
+          {
+            docker logs famtree 2>&1 | grep -E "$errors" || true
+            docker exec famtree sh -c 'cat /data/neo4j/logs/*.log' | grep -E ' ERROR ' || true
+            docker exec famtree cat /data/mongo/mongod.log | grep -E '"s":"[EF]"' || true
+          } | tee found
+          echo "checked $(docker logs famtree 2>&1 | wc -l) app, $(docker exec famtree sh -c 'cat /data/neo4j/logs/*.log' | wc -l) neo4j and $(docker exec famtree cat /data/mongo/mongod.log | wc -l) mongo lines"
+          test ! -s found
 
       - name: A dead part takes the container down
         run: |

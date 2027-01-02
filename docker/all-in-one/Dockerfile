@@ -36,7 +36,7 @@ FROM axllent/mailpit:latest AS mailpit
 # ---- the container -----------------------------------------------------
 # MongoDB is the one part with native dependencies, so its image is the base.
 FROM mongo:7-jammy
-ENV JAVA_HOME=/opt/java PATH=/opt/java/bin:/opt/neo4j/bin:$PATH NEO4J_HOME=/opt/neo4j
+ENV JAVA_HOME=/opt/java PATH=/opt/java/bin:/opt/neo4j/bin:$PATH NEO4J_HOME=/opt/neo4j HOME=/home/famtree
 COPY --from=java /opt/java/openjdk /opt/java
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 RUN groupadd --gid 10001 famtree \
